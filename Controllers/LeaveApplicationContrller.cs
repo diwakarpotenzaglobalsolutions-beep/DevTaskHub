@@ -19,6 +19,7 @@ namespace DevTaskHubBackend.Controllers
         {
             _leaveApplicationServices = leaveApplicationServices;
         }
+
         [RoleAuthorize(UserRole.Manager, UserRole.Hr, UserRole.Developer)]
         [HttpGet("Get-Available-Leave-Types")]
         public async Task<IActionResult> GetAvailableLeaveTypes(CancellationToken cancellationToken)
@@ -40,6 +41,7 @@ namespace DevTaskHubBackend.Controllers
                 data = result
             });
         }
+
         [RoleAuthorize(UserRole.Manager, UserRole.Hr, UserRole.Developer)]
         [HttpGet("Get-My-Leaves")]
         public async Task<IActionResult> GetMyLeaves()
@@ -52,6 +54,60 @@ namespace DevTaskHubBackend.Controllers
             {
                 statusCode = StatusCodes.Status200OK,
                 message = "My leaves fetched successfully.",
+                data = result
+            });
+        }
+        [RoleAuthorize(UserRole.Manager, UserRole.Hr, UserRole.Developer)]
+        [HttpPut("Cancel-Leave/{id:guid}")]
+        public async Task<IActionResult> CancelLeave(Guid id)
+        {
+            Guid currentUserId = User.GetUserId();
+            bool result = await _leaveApplicationServices.CancelLeaveAsync(currentUserId, id);
+
+            return Ok(new
+            {
+                status = result,
+                message = "Leave cancelled successfully.",
+            });
+        }
+
+        [HttpGet("Get-Pending-Leaves")]
+        [RoleAuthorize(UserRole.Admin, UserRole.Hr, UserRole.Manager)]
+        public async Task<IActionResult> GetPendingLeaves()
+        {
+            Guid currentUserId = User.GetUserId();
+            var result = await _leaveApplicationServices.GetPendingLeavesAsync(currentUserId);
+            return Ok(new
+            {
+                status = true,
+                message = "Pending leaves fetched successfully.",
+                data = result
+            });
+        }
+
+        [HttpPut("Approve-And-Reject-Leave/{leaveRequestId:guid}")]
+        [RoleAuthorize(UserRole.Admin, UserRole.Hr, UserRole.Manager)]
+        public async Task<IActionResult> ApproveLeave(Guid leaveRequestId, ReViewLeaveDto dto)
+        {
+            Guid currentUserId = User.GetUserId();
+            bool result = await _leaveApplicationServices.ReviewLeaveAsync(currentUserId, leaveRequestId, dto);
+            return Ok(new
+            {
+                status = result,
+                message = "Leave approved successfully.",
+            });
+        }
+
+        [HttpGet("Get-Leaves-History")]
+        [RoleAuthorize(UserRole.Developer, UserRole.Hr, UserRole.Manager)]
+        public async Task<IActionResult> GetLeavesHistory()
+        {
+            Guid currentUserId = User.GetUserId();
+            var result = await _leaveApplicationServices.GetLeavesHistoryAsync(currentUserId);
+            return Ok(new
+            {
+                statusCode = StatusCodes.Status200OK,
+                message = "Leave history fetched successfully.",
                 data = result
             });
         }

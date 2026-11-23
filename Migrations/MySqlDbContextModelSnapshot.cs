@@ -217,6 +217,56 @@ namespace DevTaskHubBackend.Migrations
                     b.ToTable("EmployeeLeaveBalances");
                 });
 
+            modelBuilder.Entity("DevTaskHubBackend.Entities.EmployeeSalaryStructures", b =>
+                {
+                    b.Property<Guid>("EmployeeSalaryStructureId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("BasicSalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("HRA")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
+                    b.Property<decimal>("OtherAllowance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ProfessionalTax")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ProvidentFund")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("EmployeeSalaryStructureId");
+
+                    b.HasIndex("UserId", "EffectiveFrom");
+
+                    b.ToTable("EmployeeSalaryStructures");
+                });
+
             modelBuilder.Entity("DevTaskHubBackend.Entities.LeaveRequests", b =>
                 {
                     b.Property<Guid>("LeaveRequestId")
@@ -422,6 +472,109 @@ namespace DevTaskHubBackend.Migrations
                     b.ToTable("Projects", t =>
                         {
                             t.HasCheckConstraint("CK_Projects_Status", "`Status` IN ('Active', 'OnHold', 'Completed', 'Archived')");
+                        });
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SalarySlipItems", b =>
+                {
+                    b.Property<Guid>("SalarySlipItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<string>("ItemType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<Guid>("SalarySlipId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("SalarySlipItemId");
+
+                    b.HasIndex("SalarySlipId");
+
+                    b.ToTable("SalarySlipItems");
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SalarySlips", b =>
+                {
+                    b.Property<Guid>("SalarySlipId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("EmployeeSalaryStructureId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("GeneratedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("GrossSalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("NetSalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("PaidLeaveDays")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal>("PresentDays")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Draft");
+
+                    b.Property<decimal>("TotalDeductions")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("UnpaidLeaveDays")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("WorkingDays")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("SalarySlipId");
+
+                    b.HasIndex("EmployeeSalaryStructureId");
+
+                    b.HasIndex("UserId", "Year", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SalarySlips_User_Year_Month");
+
+                    b.ToTable("SalarySlips", t =>
+                        {
+                            t.HasCheckConstraint("CK_SalarySlips_Month", "`Month` BETWEEN 1 AND 12");
                         });
                 });
 
@@ -731,6 +884,17 @@ namespace DevTaskHubBackend.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("DevTaskHubBackend.Entities.EmployeeSalaryStructures", b =>
+                {
+                    b.HasOne("DevTaskHubBackend.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("DevTaskHubBackend.Entities.LeaveRequests", b =>
                 {
                     b.HasOne("DevTaskHubBackend.Entities.LeaveTypes", "LeaveType")
@@ -787,6 +951,36 @@ namespace DevTaskHubBackend.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SalarySlipItems", b =>
+                {
+                    b.HasOne("DevTaskHubBackend.Entities.SalarySlips", "SalarySlip")
+                        .WithMany()
+                        .HasForeignKey("SalarySlipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SalarySlip");
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SalarySlips", b =>
+                {
+                    b.HasOne("DevTaskHubBackend.Entities.EmployeeSalaryStructures", "EmployeeSalaryStructure")
+                        .WithMany()
+                        .HasForeignKey("EmployeeSalaryStructureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DevTaskHubBackend.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("EmployeeSalaryStructure");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("DevTaskHubBackend.Entities.TaskComment", b =>
                 {
                     b.HasOne("DevTaskHubBackend.Entities.Tasks", null)
@@ -835,6 +1029,7 @@ namespace DevTaskHubBackend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
+
 #pragma warning restore 612, 618
         }
     }

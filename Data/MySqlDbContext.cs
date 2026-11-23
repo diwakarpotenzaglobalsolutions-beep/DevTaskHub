@@ -26,6 +26,9 @@ public class MySqlDbContext : MyDbContext
         ConfigureLeaveTypes(modelBuilder);
         ConfigureEmployeeLeaveBalances(modelBuilder);
         ConfigureLeaveRequests(modelBuilder);
+        ConfigureEmployeeSalaryStructures(modelBuilder);
+        ConfigureSalarySlips(modelBuilder);
+        ConfigureSalarySlipItems(modelBuilder);
         ConfigureAuditColumns(modelBuilder);
         UseUuid7Keys(modelBuilder);
         base.OnModelCreating(modelBuilder);
@@ -243,6 +246,60 @@ public class MySqlDbContext : MyDbContext
             .OnDelete(DeleteBehavior.Restrict);
         entity.HasOne(request => request.ReviewedByUser).WithMany().HasForeignKey(request => request.ReviewedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureEmployeeSalaryStructures(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<EmployeeSalaryStructures>();
+        entity.HasKey(structure => structure.EmployeeSalaryStructureId);
+        entity.Property(structure => structure.BasicSalary).HasPrecision(18, 2);
+        entity.Property(structure => structure.HRA).HasPrecision(18, 2);
+        entity.Property(structure => structure.OtherAllowance).HasPrecision(18, 2);
+        entity.Property(structure => structure.ProvidentFund).HasPrecision(18, 2);
+        entity.Property(structure => structure.ProfessionalTax).HasPrecision(18, 2);
+        entity.Property(structure => structure.EffectiveFrom).HasConversion<DateOnlyConverter>().HasColumnType("date");
+        entity.Property(structure => structure.IsActive).HasDefaultValue(true).HasSentinel(true);
+        entity.Property(structure => structure.CreatedAt).HasColumnType("datetime(6)");
+        entity.Property(structure => structure.UpdatedAt).HasColumnType("datetime(6)");
+        entity.HasIndex(structure => new { structure.UserId, structure.EffectiveFrom });
+        entity.HasOne(structure => structure.User).WithMany().HasForeignKey(structure => structure.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureSalarySlips(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<SalarySlips>();
+        entity.HasKey(slip => slip.SalarySlipId);
+        entity.Property(slip => slip.WorkingDays).HasPrecision(10, 2);
+        entity.Property(slip => slip.PresentDays).HasPrecision(10, 2);
+        entity.Property(slip => slip.PaidLeaveDays).HasPrecision(10, 2);
+        entity.Property(slip => slip.UnpaidLeaveDays).HasPrecision(10, 2);
+        entity.Property(slip => slip.GrossSalary).HasPrecision(18, 2);
+        entity.Property(slip => slip.TotalDeductions).HasPrecision(18, 2);
+        entity.Property(slip => slip.NetSalary).HasPrecision(18, 2);
+        entity.Property(slip => slip.Status).HasMaxLength(20).HasDefaultValue("Draft");
+        entity.Property(slip => slip.GeneratedAt).HasColumnType("datetime(6)");
+        entity.Property(slip => slip.PublishedAt).HasColumnType("datetime(6)");
+        entity.HasIndex(slip => new { slip.UserId, slip.Year, slip.Month })
+            .IsUnique()
+            .HasDatabaseName("UX_SalarySlips_User_Year_Month");
+        entity.ToTable(table => table.HasCheckConstraint("CK_SalarySlips_Month", "`Month` BETWEEN 1 AND 12"));
+        entity.HasOne(slip => slip.User).WithMany().HasForeignKey(slip => slip.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne(slip => slip.EmployeeSalaryStructure).WithMany()
+            .HasForeignKey(slip => slip.EmployeeSalaryStructureId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureSalarySlipItems(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<SalarySlipItems>();
+        entity.HasKey(item => item.SalarySlipItemId);
+        entity.Property(item => item.ItemName).HasMaxLength(120);
+        entity.Property(item => item.ItemType).HasMaxLength(30);
+        entity.Property(item => item.Amount).HasPrecision(18, 2);
+        entity.HasOne(item => item.SalarySlip).WithMany().HasForeignKey(item => item.SalarySlipId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 
     private static void ConfigureAuditColumns(ModelBuilder modelBuilder)

@@ -155,7 +155,7 @@ public class AuthServices : IAuthServices
 
         if (user == null)
         {
-            throw new AppException(StatusCodes.Status401Unauthorized,"Invalid email or password.");
+            throw new AppException(StatusCodes.Status404NotFound,"Invalid email");
         }
 
         if (new PasswordHasher<User>().VerifyHashedPassword(
@@ -164,8 +164,8 @@ public class AuthServices : IAuthServices
             loginDto.Password) == PasswordVerificationResult.Failed)
         {
             throw new AppException(
-                StatusCodes.Status401Unauthorized,
-                "Invalid email or password.");
+                StatusCodes.Status404NotFound,
+                "Invalid password.");
         }
 
         string? managerName = "";

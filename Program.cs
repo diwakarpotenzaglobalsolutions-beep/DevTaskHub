@@ -60,6 +60,7 @@ builder.Services.AddScoped<IAttendanceServices, AttendanceServices>();
 builder.Services.AddScoped<ILeaveServices, LeaveServices>();
 builder.Services.AddScoped<ILeaveAllocationServices, LeaveAllocationServices>();
 builder.Services.AddScoped<ILeaveApplicationServices, LeaveApplicationServices>();
+builder.Services.AddScoped<ISalaryManagementServices, SalaryManagementServices>();
 
 var token = builder.Configuration["AppSettings:Token"]
     ?? throw new InvalidOperationException(

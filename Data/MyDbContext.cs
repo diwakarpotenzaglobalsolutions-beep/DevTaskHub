@@ -31,4 +31,10 @@ public class MyDbContext:DbContext
         public DbSet<EmployeeLeaveBalances> EmployeeLeaveBalances { get; set; }
 
         public DbSet<LeaveRequests> LeaveRequests { get; set; }
+
+        public DbSet<EmployeeSalaryStructures> EmployeeSalaryStructures { get; set; }
+
+        public DbSet<SalarySlips> SalarySlips { get; set; }
+
+        public DbSet<SalarySlipItems> SalarySlipItems { get; set; }
 }

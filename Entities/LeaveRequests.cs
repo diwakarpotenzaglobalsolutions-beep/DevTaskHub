@@ -1,6 +1,6 @@
 namespace DevTaskHubBackend.Entities;
 
-public class LeaveRequests
+public class LeaveRequests : BaseEntity
 {
     public Guid LeaveRequestId { get; set; }
 
@@ -23,14 +23,11 @@ public class LeaveRequests
     public DateTime? ReviewedAt { get; set; }
 
     public string? RejectionReason { get; set; }
-
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-
-    public DateTime? UpdatedAt { get; set; }
-
     public User User { get; set; } = null!;
 
     public LeaveTypes LeaveType { get; set; } = null!;
 
     public User? ReviewedByUser { get; set; }
 }
+
+
