@@ -18,6 +18,14 @@ public interface ILeaveApplicationServices
     Task<bool> ReviewLeaveAsync(Guid currentUserId, Guid leaveRequestId, ReViewLeaveDto dto, CancellationToken cancellationToken = default);
 
      Task<List<LeaveHistoryDto>> GetLeavesHistoryAsync(Guid currentUserId,CancellationToken cancellationToken=default);
+
+    Task<LeaveCalendarResponseDto> GetLeaveCalendarAsync(
+        Guid currentUserId,
+        int? year,
+        int? month,
+        Guid? employeeUserId,
+        LeaveStatus? status,
+        CancellationToken cancellationToken = default);
 }
 
 public class LeaveApplicationServices : ILeaveApplicationServices
@@ -460,6 +468,148 @@ public class LeaveApplicationServices : ILeaveApplicationServices
                 CreatedAt = x.leave.CreatedAt
             })
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<LeaveCalendarResponseDto> GetLeaveCalendarAsync(
+        Guid currentUserId,
+        int? year,
+        int? month,
+        Guid? employeeUserId,
+        LeaveStatus? status,
+        CancellationToken cancellationToken = default)
+    {
+        var currentUser = await _mySqlDbContext.Users.AsNoTracking().FirstOrDefaultAsync(
+            u => u.UserID == currentUserId && u.IsActive && !u.IsDeleted,
+            cancellationToken);
+
+        if (currentUser == null)
+        {
+            throw new AppException(StatusCodes.Status403Forbidden, "User not found or account is inactive/deleted.");
+        }
+
+        var indiaTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
+        var indiaToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, indiaTimeZone));
+
+        int resolvedYear = year ?? indiaToday.Year;
+        int resolvedMonth = month ?? indiaToday.Month;
+
+        if (resolvedMonth is < 1 or > 12)
+        {
+            throw new AppException(StatusCodes.Status400BadRequest, "Month must be between 1 and 12.");
+        }
+
+        if (resolvedYear is < 2000 or > 2100)
+        {
+            throw new AppException(StatusCodes.Status400BadRequest, "Year must be between 2000 and 2100.");
+        }
+
+        var monthStart = new DateOnly(resolvedYear, resolvedMonth, 1);
+        var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+
+        string statusFilter = (status ?? LeaveStatus.Approved).ToString();
+
+        bool isAdmin = currentUser.RoleId == UserRole.Admin.ToId();
+        bool isHR = currentUser.RoleId == UserRole.Hr.ToId();
+        bool isManager = currentUser.RoleId == UserRole.Manager.ToId();
+
+        var query = _mySqlDbContext.LeaveRequests
+            .AsNoTracking()
+            .Join(
+                _mySqlDbContext.Users.AsNoTracking(),
+                leave => leave.UserId,
+                employee => employee.UserID,
+                (leave, employee) => new { leave, employee })
+            .Join(
+                _mySqlDbContext.LeaveTypes.AsNoTracking(),
+                x => x.leave.LeaveTypeId,
+                leaveType => leaveType.LeaveTypeId,
+                (x, leaveType) => new { x.leave, x.employee, leaveType })
+            .Where(x =>
+                x.employee.IsActive &&
+                !x.employee.IsDeleted &&
+                x.leave.Status == statusFilter &&
+                x.leave.StartDate <= monthEnd &&
+                x.leave.EndDate >= monthStart);
+
+        if (employeeUserId.HasValue)
+        {
+            query = query.Where(x => x.employee.UserID == employeeUserId.Value);
+        }
+
+        if (isHR)
+        {
+            query = query.Where(x =>
+                x.employee.UserID == currentUserId ||
+                x.employee.RoleId == UserRole.Manager.ToId() ||
+                x.employee.RoleId == UserRole.Developer.ToId());
+        }
+        else if (isManager)
+        {
+            query = query.Where(x =>
+                x.employee.UserID == currentUserId ||
+                (x.employee.RoleId == UserRole.Developer.ToId() && x.employee.ManagerId == currentUserId));
+        }
+        else if (!isAdmin)
+        {
+            query = query.Where(x => x.employee.UserID == currentUserId);
+        }
+
+        var rows = await query
+            .OrderBy(x => x.employee.FullName)
+            .ThenBy(x => x.leave.StartDate)
+            .Select(x => new
+            {
+                x.employee.UserID,
+                x.employee.FullName,
+                x.employee.Email,
+                x.leave.LeaveRequestId,
+                x.leave.LeaveTypeId,
+                LeaveTypeName = x.leaveType.Name,
+                x.leave.StartDate,
+                x.leave.EndDate,
+                x.leave.Status,
+                x.leave.Reason
+            })
+            .ToListAsync(cancellationToken);
+
+        var items = new List<LeaveCalendarDayDto>();
+
+        foreach (var row in rows)
+        {
+            var from = row.StartDate > monthStart ? row.StartDate : monthStart;
+            var to = row.EndDate < monthEnd ? row.EndDate : monthEnd;
+
+            for (var day = from; day <= to; day = day.AddDays(1))
+            {
+                items.Add(new LeaveCalendarDayDto
+                {
+                    UserId = row.UserID,
+                    EmployeeName = row.FullName,
+                    EmployeeEmail = row.Email,
+                    LeaveDate = day,
+                    LeaveRequestId = row.LeaveRequestId,
+                    LeaveTypeId = row.LeaveTypeId,
+                    LeaveTypeName = row.LeaveTypeName,
+                    Status = row.Status,
+                    Reason = row.Reason
+                });
+            }
+        }
+
+        items = items
+            .OrderBy(x => x.LeaveDate)
+            .ThenBy(x => x.EmployeeName)
+            .ToList();
+
+        return new LeaveCalendarResponseDto
+        {
+            Year = resolvedYear,
+            Month = resolvedMonth,
+            RangeStart = monthStart,
+            RangeEnd = monthEnd,
+            TotalDays = items.Count,
+            Items = items
+        };
     }
 
 }

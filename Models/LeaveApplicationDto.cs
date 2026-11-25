@@ -108,3 +108,26 @@ public class LeaveHistoryDto:BaseEntity
     public Guid? ReviewedByUserId { get; set; }
     public DateTime? ReviewedAt { get; set; }
 }
+
+public class LeaveCalendarDayDto
+{
+    public Guid UserId { get; set; }
+    public string EmployeeName { get; set; } = string.Empty;
+    public string EmployeeEmail { get; set; } = string.Empty;
+    public DateOnly LeaveDate { get; set; }
+    public Guid LeaveRequestId { get; set; }
+    public Guid LeaveTypeId { get; set; }
+    public string LeaveTypeName { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+}
+
+public class LeaveCalendarResponseDto
+{
+    public int Year { get; set; }
+    public int Month { get; set; }
+    public DateOnly RangeStart { get; set; }
+    public DateOnly RangeEnd { get; set; }
+    public int TotalDays { get; set; }
+    public List<LeaveCalendarDayDto> Items { get; set; } = [];
+}

@@ -37,4 +37,8 @@ public class MyDbContext:DbContext
         public DbSet<SalarySlips> SalarySlips { get; set; }
 
         public DbSet<SalarySlipItems> SalarySlipItems { get; set; }
+
+        public DbSet<SupportTicket> SupportTickets { get; set; }
+
+        public DbSet<SupportTicketRecipient> SupportTicketRecipients { get; set; }
 }

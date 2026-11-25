@@ -11,7 +11,7 @@ public class User : BaseEntity
 
     public string Email { get; set; } = string.Empty;
 
-    public string PhoneNumber { get; set; }= string.Empty;
+    public string? PhoneNumber { get; set; }
 
     public string PasswordHash { get; set; } = string.Empty;
 
@@ -23,6 +23,8 @@ public class User : BaseEntity
 
     public string? GitHubProfileUrl { get; set; }
     public string? GitHubAvatarUrl { get; set; }
+    public string? TotpSecret { get; set; }
+    public bool TotpEnabled { get; set; }
 
     public bool IsActive { get; set; } = true;
 

@@ -67,6 +67,22 @@ public class LoginDto
 
     [Required(ErrorMessage ="Passowrd is required.")]
     public string Password { get; set; } = string.Empty;
+
+  [RegularExpression(@"^\d{6}$", ErrorMessage = "Authenticator code must be 6 digits.")]
+    public string? AuthenticatorCode { get; set; }
+}
+
+public class EnableAuthenticatorDto
+{
+    [Required(ErrorMessage = "Authenticator code is required.")]
+    [RegularExpression(@"^\d{6}$", ErrorMessage = "Authenticator code must be 6 digits.")]
+    public string Code { get; set; } = string.Empty;
+}
+
+public class AuthenticatorSetupDto
+{
+    public string SharedKey { get; set; } = string.Empty;
+    public string AuthenticatorUri { get; set; } = string.Empty;
 }
 
 public class ChnagePasswordDto
@@ -95,6 +111,8 @@ public class ProfileResponseDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AttendanceStatus { get; set; }
+
+    public bool TotpEnabled { get; set; }
 }
 
 public class ActiveAndDeActiveUserDto

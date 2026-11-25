@@ -99,7 +99,7 @@ namespace DevTaskHubBackend.Controllers
         }
 
         [HttpGet("Get-Leaves-History")]
-        [RoleAuthorize(UserRole.Developer, UserRole.Hr, UserRole.Manager)]
+        [RoleAuthorize(UserRole.Admin, UserRole.Developer, UserRole.Hr, UserRole.Manager)]
         public async Task<IActionResult> GetLeavesHistory()
         {
             Guid currentUserId = User.GetUserId();
@@ -108,6 +108,34 @@ namespace DevTaskHubBackend.Controllers
             {
                 statusCode = StatusCodes.Status200OK,
                 message = "Leave history fetched successfully.",
+                data = result
+            });
+        }
+
+        /// <summary>
+        /// Month-wise calendar: which employee is on leave on which date (default status: Approved).
+        /// </summary>
+        [HttpGet("Get-Leave-Calendar")]
+        [RoleAuthorize(UserRole.Admin, UserRole.Developer, UserRole.Hr, UserRole.Manager)]
+        public async Task<IActionResult> GetLeaveCalendar(
+            [FromQuery] int? year,
+            [FromQuery] int? month,
+            [FromQuery] Guid? userId,
+            [FromQuery] LeaveStatus? status,
+            CancellationToken cancellationToken)
+        {
+            var result = await _leaveApplicationServices.GetLeaveCalendarAsync(
+                User.GetUserId(),
+                year,
+                month,
+                userId,
+                status,
+                cancellationToken);
+
+            return Ok(new
+            {
+                statusCode = StatusCodes.Status200OK,
+                message = "Leave calendar fetched successfully.",
                 data = result
             });
         }

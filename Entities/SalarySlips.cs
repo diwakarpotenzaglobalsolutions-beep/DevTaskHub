@@ -2,6 +2,8 @@ namespace DevTaskHubBackend.Entities;
 
 public class SalarySlips
 {
+    public const string StatusBySalary = "Published";
+
     public Guid SalarySlipId { get; set; }
     public Guid UserId { get; set; }
     public Guid EmployeeSalaryStructureId { get; set; }
@@ -18,7 +20,7 @@ public class SalarySlips
     public decimal TotalDeductions { get; set; }
     public decimal NetSalary { get; set; }
 
-    public string Status { get; set; } = "Draft";
+    public string Status { get; set; } = StatusBySalary;
     public DateTime GeneratedAt { get; set; } = DateTime.UtcNow;
     public DateTime? PublishedAt { get; set; }
 

@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using QuestPDF.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -48,7 +49,7 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddMySql(
     builder.Configuration,
     builder.Environment);
-
+QuestPDF.Settings.License = LicenseType.Community;
 
 builder.Services.AddScoped<IAuthServices, AuthServices>();
 builder.Services.AddScoped<IRoleManageServices, RoleManageServices>();
@@ -61,6 +62,7 @@ builder.Services.AddScoped<ILeaveServices, LeaveServices>();
 builder.Services.AddScoped<ILeaveAllocationServices, LeaveAllocationServices>();
 builder.Services.AddScoped<ILeaveApplicationServices, LeaveApplicationServices>();
 builder.Services.AddScoped<ISalaryManagementServices, SalaryManagementServices>();
+builder.Services.AddScoped<ISupportTicketServices, SupportTicketServices>();
 
 var token = builder.Configuration["AppSettings:Token"]
     ?? throw new InvalidOperationException(

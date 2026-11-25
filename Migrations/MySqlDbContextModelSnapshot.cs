@@ -309,8 +309,10 @@ namespace DevTaskHubBackend.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
 
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("datetime(6)");
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime(6)")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP(6)");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("char(36)");
@@ -335,7 +337,7 @@ namespace DevTaskHubBackend.Migrations
                     b.Property<bool>("AllowHalfDay")
                         .HasColumnType("tinyint(1)");
 
-                    b.Property<decimal?>("AnnualQuota")
+                    b.Property<decimal>("AnnualQuota")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
 
@@ -343,6 +345,7 @@ namespace DevTaskHubBackend.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("Description")
+                        .IsRequired()
                         .HasColumnType("longtext");
 
                     b.Property<bool>("IsActive")
@@ -578,6 +581,77 @@ namespace DevTaskHubBackend.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SupportTicket", b =>
+                {
+                    b.Property<Guid>("SupportTicketId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("IssueType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<Guid>("RaisedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Open");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime(6)")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP(6)");
+
+                    b.HasKey("SupportTicketId");
+
+                    b.HasIndex("RaisedByUserId", "CreatedAt")
+                        .HasDatabaseName("IX_SupportTickets_RaisedBy_Created");
+
+                    b.ToTable("SupportTickets", t =>
+                        {
+                            t.HasCheckConstraint("CK_SupportTickets_IssueType", "`IssueType` IN ('CheckIn', 'CheckOut', 'SystemIssue', 'SalarySlip', 'Other')");
+
+                            t.HasCheckConstraint("CK_SupportTickets_Status", "`Status` IN ('Open', 'Closed')");
+                        });
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SupportTicketRecipient", b =>
+                {
+                    b.Property<Guid>("SupportTicketRecipientId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("SupportTicketId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("SupportTicketRecipientId");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_SupportTicketRecipients_User");
+
+                    b.HasIndex("SupportTicketId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SupportTicketRecipients_Ticket_User");
+
+                    b.ToTable("SupportTicketRecipients");
+                });
+
             modelBuilder.Entity("DevTaskHubBackend.Entities.TaskComment", b =>
                 {
                     b.Property<Guid>("TaskCommentId")
@@ -778,7 +852,6 @@ namespace DevTaskHubBackend.Migrations
                         .HasColumnType("varchar(500)");
 
                     b.Property<string>("PhoneNumber")
-                        .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
 
@@ -797,6 +870,15 @@ namespace DevTaskHubBackend.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int unsigned")
                         .HasDefaultValue(0u);
+
+                    b.Property<bool>("TotpEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("TotpSecret")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -981,6 +1063,30 @@ namespace DevTaskHubBackend.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SupportTicket", b =>
+                {
+                    b.HasOne("DevTaskHubBackend.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RaisedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SupportTicketRecipient", b =>
+                {
+                    b.HasOne("DevTaskHubBackend.Entities.SupportTicket", null)
+                        .WithMany()
+                        .HasForeignKey("SupportTicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DevTaskHubBackend.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DevTaskHubBackend.Entities.TaskComment", b =>
                 {
                     b.HasOne("DevTaskHubBackend.Entities.Tasks", null)
@@ -1029,7 +1135,6 @@ namespace DevTaskHubBackend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
-
 #pragma warning restore 612, 618
         }
     }

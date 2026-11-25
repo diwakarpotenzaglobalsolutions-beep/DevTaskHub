@@ -9,6 +9,7 @@ using DevTaskHubBackend.Exceptions;
 using DevTaskHubBackend.Helpers;
 using DevTaskHubBackend.Models;
 using Microsoft.AspNetCore.Identity;
+using OtpNet;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -19,6 +20,9 @@ public interface IAuthServices
     Task<RegisterResponseDto> RegisterUserAsync(RegisterRequestDto authDto);
     Task<LoginResponseDto?> RefreshTokenAsync(RefreshTokenDto request, CancellationToken cancellationToken = default);
     Task<LoginResponseDto> LoginAsync(LoginDto loginDto, CancellationToken cancellationToken = default);
+    Task<AuthenticatorSetupDto> SetupAuthenticatorAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<bool> EnableAuthenticatorAsync(Guid userId, EnableAuthenticatorDto request, CancellationToken cancellationToken = default);
+    Task<bool> ResetAuthenticatorForUserAsync(Guid targetUserId, CancellationToken cancellationToken = default);
     Task<bool> ChnagePassword(Guid userId, ChnagePasswordDto chnagePasswordDto);
     Task<ProfileResponseDto> GetProfileDetails(Guid userId);
     Task<bool> ActiveAndDeActiveUserAsync(ActiveAndDeActiveUserDto activeAndDeActiveUserDto, CancellationToken cancellationToken = default);
@@ -95,7 +99,7 @@ public class AuthServices : IAuthServices
             UserId = user.UserID,
             FullName = user.FullName,
             Email = user.Email,
-            PhoneNumber = user.PhoneNumber,
+            PhoneNumber = user.PhoneNumber ?? string.Empty,
             Token = CreateToken(user),
             RefreshToken = await GenrateAndSaveRefreshToken(user, cancellationToken)
         };
@@ -140,18 +144,18 @@ public class AuthServices : IAuthServices
             UserId = user.UserID,
             FullName = user.FullName,
             Email = user.Email,
-            PhoneNumber = user.PhoneNumber,
+            PhoneNumber = user.PhoneNumber ?? string.Empty,
             Role = role.RoleName,
             CreatedAt = user.CreatedAt
         };
     }
 
 
-    public async Task<LoginResponseDto> LoginAsync(
-        LoginDto loginDto,
-        CancellationToken cancellationToken)
+    public async Task<LoginResponseDto> LoginAsync(LoginDto loginDto,CancellationToken cancellationToken)
     {
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == loginDto.Email &&u.IsActive &&!u.IsDeleted,cancellationToken);
+        var email = loginDto.Email.Trim().ToLowerInvariant();
+        var user = await _context.Users.FirstOrDefaultAsync(
+            u => u.Email == email && !u.IsDeleted, cancellationToken);
 
         if (user == null)
         {
@@ -163,11 +167,132 @@ public class AuthServices : IAuthServices
             user.PasswordHash,
             loginDto.Password) == PasswordVerificationResult.Failed)
         {
-            throw new AppException(
-                StatusCodes.Status404NotFound,
-                "Invalid password.");
+            throw new AppException(StatusCodes.Status404NotFound,"Invalid password.");
+        }
+        if (!user.IsActive)
+        {
+            throw new AppException(StatusCodes.Status403Forbidden,"Your account is suspended. Please contact your administrator.");
         }
 
+        if (user.TotpEnabled)
+        {
+            if (string.IsNullOrWhiteSpace(loginDto.AuthenticatorCode))
+            {
+                throw new AppException(StatusCodes.Status400BadRequest, "Authenticator code is required.");
+            }
+
+            if (!VerifyAuthenticatorCode(user.TotpSecret, loginDto.AuthenticatorCode))
+            {
+                throw new AppException(StatusCodes.Status401Unauthorized, "Invalid authenticator code.");
+            }
+        }
+
+        return await BuildLoginResponseAsync(user, cancellationToken);
+    }
+
+    public async Task<AuthenticatorSetupDto> SetupAuthenticatorAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.UserID == userId && !u.IsDeleted, cancellationToken);
+        if (user is null)
+        {
+            throw new AppException(StatusCodes.Status404NotFound, "User not found.");
+        }
+
+        if (user.TotpEnabled)
+        {
+            throw new AppException(StatusCodes.Status409Conflict, "Authenticator is already enabled.");
+        }
+
+        var secretBytes = KeyGeneration.GenerateRandomKey(20);
+        var sharedKey = Base32Encoding.ToString(secretBytes);
+        user.TotpSecret = sharedKey;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync(cancellationToken);
+
+        var issuer = "DevTaskHub";
+        var label = Uri.EscapeDataString($"{issuer}:{user.Email}");
+        var authenticatorUri =$"otpauth://totp/{label}?secret={sharedKey}&issuer={Uri.EscapeDataString(issuer)}&digits=6";
+
+        return new AuthenticatorSetupDto
+        {
+            SharedKey = sharedKey,
+            AuthenticatorUri = authenticatorUri
+        };
+    }
+
+    public async Task<bool> EnableAuthenticatorAsync(Guid userId, EnableAuthenticatorDto request, CancellationToken cancellationToken)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.UserID == userId && !u.IsDeleted, cancellationToken);
+        if (user is null)
+        {
+            throw new AppException(StatusCodes.Status404NotFound, "User not found.");
+        }
+
+        if (user.TotpEnabled)
+        {
+            throw new AppException(StatusCodes.Status409Conflict, "Authenticator is already enabled.");
+        }
+
+        if (string.IsNullOrWhiteSpace(user.TotpSecret))
+        {
+            throw new AppException(StatusCodes.Status400BadRequest, "Run Setup-Authenticator first.");
+        }
+
+        if (!VerifyAuthenticatorCode(user.TotpSecret, request.Code))
+        {
+            throw new AppException(StatusCodes.Status400BadRequest, "Invalid authenticator code.");
+        }
+
+        user.TotpEnabled = true;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> ResetAuthenticatorForUserAsync(Guid targetUserId, CancellationToken cancellationToken)
+    {
+        if (targetUserId == Guid.Empty)
+        {
+            throw new AppException(StatusCodes.Status400BadRequest, "A valid user id is required.");
+        }
+
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.UserID == targetUserId && !u.IsDeleted, cancellationToken);
+        if (user is null)
+        {
+            throw new AppException(StatusCodes.Status404NotFound, "User not found.");
+        }
+
+        if (!user.TotpEnabled && string.IsNullOrWhiteSpace(user.TotpSecret))
+        {
+            throw new AppException(StatusCodes.Status400BadRequest, "Authenticator is not set up for this user.");
+        }
+
+        ClearAuthenticator(user);
+        await _context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    private static void ClearAuthenticator(User user)
+    {
+        user.TotpEnabled = false;
+        user.TotpSecret = null;
+        user.UpdatedAt = DateTime.UtcNow;
+    }
+
+    private static bool VerifyAuthenticatorCode(string? base32Secret, string code)
+    {
+        if (string.IsNullOrWhiteSpace(base32Secret) || string.IsNullOrWhiteSpace(code))
+        {
+            return false;
+        }
+
+        var secretBytes = Base32Encoding.ToBytes(base32Secret.Replace(" ", string.Empty, StringComparison.Ordinal));
+        var totp = new Totp(secretBytes);
+        return totp.VerifyTotp(code.Trim(), out _, new VerificationWindow(previous: 1, future: 1));
+    }
+
+    private async Task<LoginResponseDto> BuildLoginResponseAsync(User user, CancellationToken cancellationToken)
+    {
         string? managerName = "";
 
         if (user.RoleId == UserRole.Hr.ToId())
@@ -191,11 +316,11 @@ public class AuthServices : IAuthServices
             Guid? managerId = user.ManagerId;
             if (managerId.HasValue)
             {
-                managerName = await _context.Users.Where(u => u.UserID == managerId.Value &&u.IsActive &&!u.IsDeleted).Select(u => u.FullName).FirstOrDefaultAsync(cancellationToken);
+                managerName = await _context.Users.Where(u => u.UserID == managerId.Value && u.IsActive && !u.IsDeleted).Select(u => u.FullName).FirstOrDefaultAsync(cancellationToken);
             }
             else
             {
-                managerName = await _context.Users.Where(u => u.RoleId == UserRole.Admin.ToId() &&u.IsActive &&!u.IsDeleted).OrderBy(u => u.CreatedAt).Select(u => u.FullName).FirstOrDefaultAsync(cancellationToken);
+                managerName = await _context.Users.Where(u => u.RoleId == UserRole.Admin.ToId() && u.IsActive && !u.IsDeleted).OrderBy(u => u.CreatedAt).Select(u => u.FullName).FirstOrDefaultAsync(cancellationToken);
             }
         }
 
@@ -204,7 +329,7 @@ public class AuthServices : IAuthServices
             UserId = user.UserID,
             FullName = user.FullName,
             Email = user.Email,
-            PhoneNumber = user.PhoneNumber,
+            PhoneNumber = user.PhoneNumber ?? string.Empty,
             Role = RoleHelper.GetRoleName(user.RoleId),
             ManagerName = managerName,
             Token = CreateToken(user),
@@ -245,11 +370,12 @@ public class AuthServices : IAuthServices
             UserId = user.UserID,
             FullName = user.FullName,
             Email = user.Email,
-            PhoneNumber = user.PhoneNumber,
+            PhoneNumber = user.PhoneNumber ?? string.Empty,
             Role = RoleHelper.GetRoleName(user.RoleId),
             IsActive = user.IsActive,
             GitHubUserName = user.GitHubUserName,
-            GitHubAvatarUrl = user.GitHubAvatarUrl
+            GitHubAvatarUrl = user.GitHubAvatarUrl,
+            TotpEnabled = user.TotpEnabled
         };
     }
 
@@ -298,11 +424,12 @@ public class AuthServices : IAuthServices
             UserId = user.UserID,
             FullName = user.FullName,
             Email = user.Email,
-            PhoneNumber = user.PhoneNumber,
+            PhoneNumber = user.PhoneNumber ?? string.Empty,
             Role = RoleHelper.GetRoleName(user.RoleId),
             IsActive = user.IsActive,
             GitHubUserName = user.GitHubUserName,
-            GitHubAvatarUrl = user.GitHubAvatarUrl
+            GitHubAvatarUrl = user.GitHubAvatarUrl,
+            TotpEnabled = user.TotpEnabled
         };
     }
 
@@ -350,7 +477,7 @@ public class AuthServices : IAuthServices
             UserId = u.UserID,
             FullName = u.FullName,
             Email = u.Email,
-            PhoneNumber = u.PhoneNumber,
+            PhoneNumber = u.PhoneNumber ?? string.Empty,
             Role = "Developer",
             IsActive = u.IsActive
         }

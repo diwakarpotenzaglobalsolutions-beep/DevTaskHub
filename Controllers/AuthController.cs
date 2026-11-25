@@ -38,15 +38,57 @@ namespace DevTaskHubBackend.Controllers
 
         [AllowAnonymous]
         [HttpPost("Login")]
-        public async Task<IActionResult> LoginAsync([FromBody] LoginDto loginDto)
+        public async Task<IActionResult> LoginAsync([FromBody] LoginDto loginDto, CancellationToken cancellationToken)
         {
-            var result = await _authServices.LoginAsync(loginDto);
+            var result = await _authServices.LoginAsync(loginDto, cancellationToken);
 
             return Ok(new
             {
                 success = true,
                 message = "Login Successfull.",
                 data = result
+            });
+        }
+
+        [Authorize]
+        [HttpPost("Setup-Authenticator")]
+        public async Task<IActionResult> SetupAuthenticator(CancellationToken cancellationToken)
+        {
+            var userId = User.GetUserId();
+            var result = await _authServices.SetupAuthenticatorAsync(userId, cancellationToken);
+
+            return Ok(new
+            {
+                success = true,
+                message = "Scan the QR code in Google Authenticator (or enter the shared key), then call Enable-Authenticator with a 6-digit code.",
+                data = result
+            });
+        }
+
+        [Authorize]
+        [HttpPost("Enable-Authenticator")]
+        public async Task<IActionResult> EnableAuthenticator([FromBody] EnableAuthenticatorDto request, CancellationToken cancellationToken)
+        {
+            var userId = User.GetUserId();
+            await _authServices.EnableAuthenticatorAsync(userId, request, cancellationToken);
+
+            return Ok(new
+            {
+                success = true,
+                message = "Authenticator enabled. Login will require a 6-digit code."
+            });
+        }
+
+        [RoleAuthorize(UserRole.Admin)]
+        [HttpPost("Reset-Authenticator-For-User/{userId:guid}")]
+        public async Task<IActionResult> ResetAuthenticatorForUser(Guid userId, CancellationToken cancellationToken)
+        {
+            await _authServices.ResetAuthenticatorForUserAsync(userId, cancellationToken);
+
+            return Ok(new
+            {
+                success = true,
+                message = "Authenticator reset. User can set it up again with Setup-Authenticator and Enable-Authenticator."
             });
         }
 

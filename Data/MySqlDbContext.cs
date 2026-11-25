@@ -29,6 +29,7 @@ public class MySqlDbContext : MyDbContext
         ConfigureEmployeeSalaryStructures(modelBuilder);
         ConfigureSalarySlips(modelBuilder);
         ConfigureSalarySlipItems(modelBuilder);
+        ConfigureSupportTickets(modelBuilder);
         ConfigureAuditColumns(modelBuilder);
         UseUuid7Keys(modelBuilder);
         base.OnModelCreating(modelBuilder);
@@ -61,6 +62,8 @@ public class MySqlDbContext : MyDbContext
             .IsRequired()
             .ForMySQLHasCollation("utf8mb4_unicode_ci");
         entity.Property(user => user.PhoneNumber).HasMaxLength(32);
+        entity.Property(user => user.TotpSecret).HasMaxLength(128);
+        entity.Property(user => user.TotpEnabled).HasDefaultValue(false);
         entity.Property(user => user.PasswordHash).HasMaxLength(500).IsRequired();
         entity.Property(user => user.GitHubUserName).HasMaxLength(39);
         entity.Property(user => user.GitHubProfileUrl).HasMaxLength(200);
@@ -277,7 +280,7 @@ public class MySqlDbContext : MyDbContext
         entity.Property(slip => slip.GrossSalary).HasPrecision(18, 2);
         entity.Property(slip => slip.TotalDeductions).HasPrecision(18, 2);
         entity.Property(slip => slip.NetSalary).HasPrecision(18, 2);
-        entity.Property(slip => slip.Status).HasMaxLength(20).HasDefaultValue("Draft");
+        entity.Property(slip => slip.Status).HasMaxLength(20).HasDefaultValue("Published");
         entity.Property(slip => slip.GeneratedAt).HasColumnType("datetime(6)");
         entity.Property(slip => slip.PublishedAt).HasColumnType("datetime(6)");
         entity.HasIndex(slip => new { slip.UserId, slip.Year, slip.Month })
@@ -300,6 +303,29 @@ public class MySqlDbContext : MyDbContext
         entity.Property(item => item.Amount).HasPrecision(18, 2);
         entity.HasOne(item => item.SalarySlip).WithMany().HasForeignKey(item => item.SalarySlipId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private static void ConfigureSupportTickets(ModelBuilder modelBuilder)
+    {
+        var ticket = modelBuilder.Entity<SupportTicket>();
+        ticket.Property(t => t.IssueType).HasMaxLength(30).IsRequired();
+        ticket.Property(t => t.Description).HasMaxLength(2000).IsRequired();
+        ticket.Property(t => t.Status).HasMaxLength(20).IsRequired().HasDefaultValue(SupportTicketStatuses.Open);
+        ticket.ToTable(table =>
+        {
+            table.HasCheckConstraint("CK_SupportTickets_IssueType", OneOf(nameof(SupportTicket.IssueType), SupportTicketIssueTypes.All));
+            table.HasCheckConstraint("CK_SupportTickets_Status", OneOf(nameof(SupportTicket.Status), SupportTicketStatuses.All));
+        });
+        ticket.HasIndex(t => new { t.RaisedByUserId, t.CreatedAt }).HasDatabaseName("IX_SupportTickets_RaisedBy_Created");
+        ticket.HasOne<User>().WithMany().HasForeignKey(t => t.RaisedByUserId).OnDelete(DeleteBehavior.Restrict);
+
+        var recipient = modelBuilder.Entity<SupportTicketRecipient>();
+        recipient.HasIndex(r => new { r.SupportTicketId, r.UserId })
+            .IsUnique()
+            .HasDatabaseName("UX_SupportTicketRecipients_Ticket_User");
+        recipient.HasIndex(r => r.UserId).HasDatabaseName("IX_SupportTicketRecipients_User");
+        recipient.HasOne<SupportTicket>().WithMany().HasForeignKey(r => r.SupportTicketId).OnDelete(DeleteBehavior.Cascade);
+        recipient.HasOne<User>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Restrict);
     }
 
     private static void ConfigureAuditColumns(ModelBuilder modelBuilder)

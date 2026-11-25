@@ -43,6 +43,7 @@ public class RoleManageServices : IRoleManageServices
             u.IsActive,
             u.GitHubUserName,
             u.GitHubAvatarUrl,
+            u.TotpEnabled,
         }).ToListAsync(cancellationToken);
 
         return users.Select(user => new ProfileResponseDto
@@ -50,12 +51,13 @@ public class RoleManageServices : IRoleManageServices
             UserId = user.UserID,
             FullName = user.FullName,
             Email = user.Email,
-            PhoneNumber = user.PhoneNumber,
+            PhoneNumber = user.PhoneNumber ?? string.Empty,
             Role = RoleHelper.GetRoleName(user.RoleId),
             IsActive = user.IsActive,
             GitHubUserName = user.GitHubUserName,
             GitHubAvatarUrl = user.GitHubAvatarUrl,
-            AttendanceStatus = checkedInUsers.Contains(user.UserID) ? "Present" : "Absent"
+            AttendanceStatus = checkedInUsers.Contains(user.UserID) ? "Present" : "Absent",
+            TotpEnabled = user.TotpEnabled
         }).ToList();
     }
 
