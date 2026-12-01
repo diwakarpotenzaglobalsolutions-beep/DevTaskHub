@@ -71,7 +71,7 @@ public class ActivityLogService : IActivityLogService
         {
             query = query.Where(log =>
                 log.UserId == currentUserId
-                || _context.Projects.IgnoreQueryFilters().Any(project => project.ProjectId == log.ProjectId && project.AssignedToUserId == currentUserId)
+                || _context.Projects.IgnoreQueryFilters(new[] { MySqlDbContext.SoftDeleteFilter }).Any(project => project.ProjectId == log.ProjectId && project.AssignedToUserId == currentUserId)
                 || _context.Users.Any(person => person.ManagerId == currentUserId && (person.UserID == log.UserId || person.UserID == log.TargetUserId)));
         }
         else if (isDeveloper)
@@ -79,7 +79,7 @@ public class ActivityLogService : IActivityLogService
             query = query.Where(log =>
                 log.UserId == currentUserId
                 || log.TargetUserId == currentUserId
-                || _context.Tasks.IgnoreQueryFilters().Any(task => task.TaskId == log.TaskId && task.AssignedToUserId == currentUserId));
+                || _context.Tasks.IgnoreQueryFilters(new[] { MySqlDbContext.SoftDeleteFilter }).Any(task => task.TaskId == log.TaskId && task.AssignedToUserId == currentUserId));
         }
         else if (!isAdmin)
         {
@@ -97,11 +97,7 @@ public class ActivityLogService : IActivityLogService
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(log => log.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(log => new ActivityLogDto
+        var items = await query.OrderByDescending(log => log.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize).Select(log => new ActivityLogDto
             {
                 ActivityLogId = log.ActivityLogId,
                 ProjectId = log.ProjectId,
@@ -113,8 +109,7 @@ public class ActivityLogService : IActivityLogService
                 Action = log.Action,
                 Message = log.Message,
                 CreatedAt = log.CreatedAt
-            })
-            .ToListAsync(cancellationToken);
+            }).ToListAsync(cancellationToken);
 
         return new ActivityLogListDto
         {

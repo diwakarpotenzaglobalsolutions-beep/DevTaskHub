@@ -23,10 +23,10 @@ namespace DevTaskHubBackend.Controllers
         [RoleAuthorize(UserRole.Manager)]
         [HttpPost("Create-Project")]
 
-        public async Task<IActionResult> CreteProject([FromBody] CreateProjectDto createProjectDto)
+        public async Task<IActionResult> CreteProject([FromBody] CreateProjectDto createProjectDto, CancellationToken cancellationToken)
         {
             Guid currentUserId = User.GetUserId();
-            var result = await _projectServices.CreateProjectAsync(currentUserId, createProjectDto);
+            var result = await _projectServices.CreateProjectAsync(currentUserId, createProjectDto, cancellationToken);
             return StatusCode(StatusCodes.Status201Created, new
             {
                 Success = true,
@@ -49,10 +49,10 @@ namespace DevTaskHubBackend.Controllers
         }
         [RoleAuthorize(UserRole.Admin, UserRole.Manager)]
         [HttpPut("Edit-Project/{projectId:guid}")]
-        public async Task<IActionResult> EditProject([FromRoute] Guid projectId, [FromBody] EditProjectDto editProjectDto)
+        public async Task<IActionResult> EditProject([FromRoute] Guid projectId, [FromBody] EditProjectDto editProjectDto, CancellationToken cancellationToken)
         {
             Guid currentUserId = User.GetUserId();
-            var result = await _projectServices.EditProjectAsync(projectId, editProjectDto, currentUserId);
+            var result = await _projectServices.EditProjectAsync(projectId, editProjectDto, currentUserId, cancellationToken);
             return Ok(new
             {
                 status = true,
@@ -75,9 +75,9 @@ namespace DevTaskHubBackend.Controllers
 
         [RoleAuthorize(UserRole.Admin)]
         [HttpPut("Reassign-Manager-Project")]
-        public async Task<IActionResult> ReassignProject([FromBody] ReAsignProjectDto request)
+        public async Task<IActionResult> ReassignProject([FromBody] ReAsignProjectDto request, CancellationToken cancellationToken)
         {
-            await _projectServices.ReAsignToProjectAsync(request, User.GetUserId());
+            await _projectServices.ReAsignToProjectAsync(request, User.GetUserId(), cancellationToken);
 
             return Ok(new
             {

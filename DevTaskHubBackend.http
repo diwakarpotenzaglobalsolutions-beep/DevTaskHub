@@ -4,3 +4,20 @@ GET {{DevTaskHubBackend_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+@leaveRequestId = 01a20785-94fe-7a0f-b171-1746a0d6a344
+@accessToken = YOUR_ACCESS_TOKEN
+
+### Approve a pending leave request
+PUT {{DevTaskHubBackend_HostAddress}}/api/LeaveApplicationContrller/Approve-And-Reject-Leave/{{leaveRequestId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "status": 2 }
+
+### Reject a pending leave request
+PUT {{DevTaskHubBackend_HostAddress}}/api/LeaveApplicationContrller/Approve-And-Reject-Leave/{{leaveRequestId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "status": 3, "rejectionReason": "Project coverage is unavailable." }

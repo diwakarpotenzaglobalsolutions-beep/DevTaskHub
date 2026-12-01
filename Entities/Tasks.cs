@@ -4,8 +4,10 @@ using TaskStatus = DevTaskHubBackend.Data.TaskStatus;
 
 namespace DevTaskHubBackend.Entities;
 
-public class Tasks : BaseEntity
+public class Tasks : BaseEntity, ICompanyScoped
 {
+    public Guid CompanyId { get; set; }
+
     [Key]
     public Guid TaskId { get; set; }
 

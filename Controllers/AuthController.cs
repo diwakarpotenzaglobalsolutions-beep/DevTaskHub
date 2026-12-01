@@ -1,4 +1,5 @@
 using DevTaskHubBackend.Data;
+using DevTaskHubBackend.Exceptions;
 using DevTaskHubBackend.Helpers;
 using DevTaskHubBackend.Models;
 using DevTaskHubBackend.Services;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace DevTaskHubBackend.Controllers
 {
@@ -21,12 +23,12 @@ namespace DevTaskHubBackend.Controllers
             _authServices = authServices;
         }
 
-        [AllowAnonymous]
+        [RoleAuthorize(UserRole.Hr)]
         [HttpPost("Register")]
 
-        public async Task<IActionResult> RegisterAsync([FromBody] RegisterRequestDto registerResponseDto)
+        public async Task<IActionResult> RegisterAsync([FromBody] RegisterRequestDto registerResponseDto, CancellationToken cancellationToken)
         {
-            var result = await _authServices.RegisterUserAsync(registerResponseDto);
+            var result = await _authServices.RegisterUserAsync(User.GetUserId(), registerResponseDto, cancellationToken);
 
             return Ok(new
             {
@@ -37,10 +39,16 @@ namespace DevTaskHubBackend.Controllers
         }
 
         [AllowAnonymous]
+        [EnableRateLimiting("CompanySignIn")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         [HttpPost("Login")]
-        public async Task<IActionResult> LoginAsync([FromBody] LoginDto loginDto)
+        [ProducesResponseType(StatusCodes.Status202Accepted)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> LoginAsync([FromBody] LoginDto loginDto, CancellationToken cancellationToken)
         {
-            var result = await _authServices.LoginAsync(loginDto);
+            var result = await _authServices.LoginAsync(loginDto, cancellationToken);
+            if (result.ChallengeToken is { } challengeToken)
+                return Accepted(new { requiresAuthenticator = true, challengeToken, expiresInSeconds = 180 });
 
             return Ok(new
             {
@@ -51,12 +59,69 @@ namespace DevTaskHubBackend.Controllers
         }
 
         [AllowAnonymous]
+        [EnableRateLimiting("CompanySignIn")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        [HttpPost("Verify-Authenticator")]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> VerifyLoginAuthenticator(VerifyLoginAuthenticatorDto request,
+            CancellationToken cancellationToken)
+        {
+            var result = await _authServices.VerifyLoginAuthenticatorAsync(request, cancellationToken);
+            return Ok(new { success = true, message = "Login successful.", data = result });
+        }
+
+        [Authorize]
+        [HttpPost("Setup-Authenticator")]
+        public async Task<IActionResult> SetupAuthenticator(CancellationToken cancellationToken)
+        {
+            var userId = User.GetUserId();
+            var result = await _authServices.SetupAuthenticatorAsync(userId, cancellationToken);
+
+            return Ok(new
+            {
+                success = true,
+                message = "Scan the QR code in Google Authenticator (or enter the shared key), then call Enable-Authenticator with a 6-digit code.",
+                data = result
+            });
+        }
+
+        [Authorize]
+        [HttpPost("Enable-Authenticator")]
+        public async Task<IActionResult> EnableAuthenticator([FromBody] EnableAuthenticatorDto request, CancellationToken cancellationToken)
+        {
+            var userId = User.GetUserId();
+            await _authServices.EnableAuthenticatorAsync(userId, request, cancellationToken);
+
+            return Ok(new
+            {
+                success = true,
+                message = "Authenticator enabled. Login will require a 6-digit code."
+            });
+        }
+
+        [RoleAuthorize(UserRole.Admin)]
+        [HttpPost("Reset-Authenticator-For-User/{userId:guid}")]
+        public async Task<IActionResult> ResetAuthenticatorForUser(Guid userId, CancellationToken cancellationToken)
+        {
+            await _authServices.ResetAuthenticatorForUserAsync(userId, cancellationToken);
+
+            return Ok(new
+            {
+                success = true,
+                message = "Authenticator reset. User can set it up again with Setup-Authenticator and Enable-Authenticator."
+            });
+        }
+
+        [AllowAnonymous]
+        [EnableRateLimiting("CompanySignIn")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         [HttpPost("Refresh-Token")]
 
-        public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenDto refreshTokenDto)
+        public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenDto refreshTokenDto,
+            CancellationToken cancellationToken)
         {
-            var result = await _authServices.RefreshTokenAsync(refreshTokenDto);
-
+            var result = await _authServices.RefreshTokenAsync(refreshTokenDto, cancellationToken)
+                ?? throw new AppException(StatusCodes.Status401Unauthorized, "Invalid or expired refresh token.");
 
             return Ok(new
             {
@@ -91,7 +156,7 @@ namespace DevTaskHubBackend.Controllers
             var result = await _authServices.GetProfileDetails(userId);
             return Ok(new
             {
-                
+
                 status = true,
                 message = "Get profile details successfull.",
                 data = result
@@ -143,6 +208,7 @@ namespace DevTaskHubBackend.Controllers
             });
 
         }
+
         [HttpPost("Assign-Developer")]
         [RoleAuthorize(UserRole.Admin)]
         public async Task<IActionResult> AssignDeveloper([FromBody] AssignDevloperDto request, CancellationToken cancellationToken)
@@ -193,6 +259,38 @@ namespace DevTaskHubBackend.Controllers
             });
         }
 
+        [HttpPut("Update-Profile-Image")]
+        [Authorize]
+        [RequestSizeLimit(3 * 1024 * 1024)]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> UpdateProfileImage([FromForm] UpdateProfileImageDto dto, CancellationToken cancellationToken)
+        {
+            var userId = User.GetUserId();
+            var imageUrl = await _authServices.UpdateProfileImageAsync(userId, dto.Image, cancellationToken);
+            return Ok(new
+            {
+                status = true,
+                message = "Profile image updated successfully.",
+                data = new
+                {
+                    profileImage = imageUrl
+                }
+            });
+        }
+
+        [Authorize]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        [HttpGet("/profile-images/{fileName}")]
+        [HttpGet("/profile-images/{companyId:guid}/{fileName}")]
+        [HttpGet("Profile-Image/{fileName}")]
+        [HttpGet("Profile-Image/{companyId:guid}/{fileName}")]
+        public async Task<IActionResult> GetProfileImage([FromRoute] Guid? companyId, string fileName, CancellationToken cancellationToken)
+        {
+            var (stream, contentType) = await _authServices.GetProfileImageAsync(
+                User.GetUserId(), companyId, fileName, cancellationToken);
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return File(stream, contentType);
+        }
     }
 
 

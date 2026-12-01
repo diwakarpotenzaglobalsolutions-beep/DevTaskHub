@@ -67,3 +67,4 @@ Desktop.ini
 .env
 secrets.json
 appsettings.*.local.json
+App_Data/profile-images/

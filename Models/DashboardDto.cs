@@ -11,6 +11,10 @@ public class DashboardResponseDto
     public int InReviewTasks { get; set; }
     public int DoneTasks { get; set; }
     public int BlockedTasks { get; set; }
+    public int TotalEmployees { get; set; }
+    public int TotalAttendanceRecords { get; set; }
+    public int TotalLeaveRequests { get; set; }
+    public int TotalSupportTickets { get; set; }
 
     public int? TotalUsers { get; set; }
     public int? ActiveUsers { get; set; }

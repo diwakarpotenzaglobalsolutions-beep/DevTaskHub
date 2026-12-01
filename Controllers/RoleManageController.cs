@@ -19,11 +19,11 @@ namespace DevTaskHubBackend.Controllers
         {
             _roleManageServices=roleManageServices;
         }
-        [RoleAuthorize(UserRole.Admin)]
+        [RoleAuthorize(UserRole.Admin,UserRole.Hr)]
         [HttpGet("Get-AllUser")]
-        public async Task<IActionResult> GetAllUserAsync()
+        public async Task<IActionResult> GetAllUserAsync(CancellationToken cancellationToken)
         {
-            var result=await _roleManageServices.GetAllUserAsync();
+            var result=await _roleManageServices.GetAllUserAsync(cancellationToken);
 
             return Ok(new
             {
@@ -32,11 +32,11 @@ namespace DevTaskHubBackend.Controllers
                 data=result
             });
         }
-        [RoleAuthorize(UserRole.Admin)]
+        [RoleAuthorize(UserRole.Admin,UserRole.Hr)]
         [HttpPost("Role-Assign")]
-        public async Task<IActionResult> AssignRoleByUser(RoleAssignDto roleAssignDto)
+        public async Task<IActionResult> AssignRoleByUser(RoleAssignDto roleAssignDto, CancellationToken cancellationToken)
         {
-            var result=await _roleManageServices.AssignRoleAsync(roleAssignDto);
+            var result=await _roleManageServices.AssignRoleAsync(User.GetUserId(), roleAssignDto, cancellationToken);
 
             
             return Ok(new
@@ -46,11 +46,11 @@ namespace DevTaskHubBackend.Controllers
             });
         }
 
-        [RoleAuthorize(UserRole.Admin)]
+        [RoleAuthorize(UserRole.Admin,UserRole.Hr)]
         [HttpGet("Get-AllRole")]
-        public async Task<IActionResult> GetAllRoleList()
+        public async Task<IActionResult> GetAllRoleList(CancellationToken cancellationToken)
         {
-            var result = await _roleManageServices.GetAllRoleListAsync();
+            var result = await _roleManageServices.GetAllRoleListAsync(cancellationToken);
 
             return Ok(new
             {

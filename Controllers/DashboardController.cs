@@ -16,7 +16,7 @@ namespace DevTaskHubBackend.Controllers
         {
             _dashboardServices = dashboardServices;
         }
-        [RoleAuthorize(UserRole.Manager, UserRole.Developer)]
+        [RoleAuthorize(UserRole.Manager, UserRole.Developer, UserRole.Hr)]
         [HttpGet("Get-Dashboard")]
         public async Task<IActionResult> GetDashboard(
         CancellationToken cancellationToken)

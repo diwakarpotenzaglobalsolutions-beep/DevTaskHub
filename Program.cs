@@ -2,17 +2,25 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
 using DevTaskHubBackend.Data;
+using DevTaskHubBackend.Helpers;
 using DevTaskHubBackend.Middleware;
 using DevTaskHubBackend.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using QuestPDF.Infrastructure;
 
-var builder = WebApplication.CreateBuilder(args);
+const string BootstrapPlatformAdmin = "--bootstrap-platform-admin";
+var bootstrapPlatformAdmin = args.Contains(BootstrapPlatformAdmin, StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(args.Where(arg => arg != BootstrapPlatformAdmin).ToArray());
 
 
 builder.Services.AddControllers();
@@ -21,6 +29,7 @@ builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(options =>
 {
+    options.OperationFilter<SaasOpenApiExamples>();
     options.SwaggerDoc("v1", new OpenApiInfo
     {
         Title = "DevTaskHub API",
@@ -33,7 +42,7 @@ builder.Services.AddSwaggerGen(options =>
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",
         BearerFormat = "JWT",
-        Description = "Enter your JWT access token."
+        Description = "Use a company access token for employee routes or a platform access token for /api/Platform and /api/SystemAdmin routes."
     });
 
     options.AddSecurityRequirement(document =>
@@ -45,10 +54,41 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentTenant, CurrentTenant>();
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("DevTaskHub");
+if (builder.Configuration["DataProtection:KeyRingPath"] is { Length: > 0 } keyRingPath)
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keyRingPath));
+builder.Services.AddScoped<ICompanyVerificationSender, CompanyVerificationSender>();
+builder.Services.AddScoped<ICompanyServices, CompanyServices>();
+builder.Services.AddScoped<PlatformAuthServices>();
+builder.Services.AddScoped<IPlatformAuthServices>(services => services.GetRequiredService<PlatformAuthServices>());
+builder.Services.AddScoped<ISystemAdminServices, SystemAdminServices>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    foreach (var (policy, limit, seconds) in new[]
+    {
+        ("CompanyRegistration", 5, 600),
+        ("CompanyVerification", 12, 300),
+        ("CompanySignIn", 30, 60),
+        ("PlatformSignIn", 8, 300)
+    })
+    {
+        options.AddPolicy(policy, context => RateLimitPartition.GetSlidingWindowLimiter(
+            context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown", _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = limit,
+                Window = TimeSpan.FromSeconds(seconds),
+                SegmentsPerWindow = 5,
+                QueueLimit = 0
+            }));
+    }
+});
 builder.Services.AddMySql(
     builder.Configuration,
     builder.Environment);
-
+QuestPDF.Settings.License = LicenseType.Community;
 
 builder.Services.AddScoped<IAuthServices, AuthServices>();
 builder.Services.AddScoped<IRoleManageServices, RoleManageServices>();
@@ -56,6 +96,12 @@ builder.Services.AddScoped<IProjectServices, ProjectServices>();
 builder.Services.AddScoped<ITaskServices, TaskServices>();
 builder.Services.AddScoped<IDashboardServices, DashboardServices>();
 builder.Services.AddScoped<IActivityLogService, ActivityLogService>();
+builder.Services.AddScoped<IAttendanceServices, AttendanceServices>();
+builder.Services.AddScoped<ILeaveServices, LeaveServices>();
+builder.Services.AddScoped<ILeaveAllocationServices, LeaveAllocationServices>();
+builder.Services.AddScoped<ILeaveApplicationServices, LeaveApplicationServices>();
+builder.Services.AddScoped<ISalaryManagementServices, SalaryManagementServices>();
+builder.Services.AddScoped<ISupportTicketServices, SupportTicketServices>();
 
 var token = builder.Configuration["AppSettings:Token"]
     ?? throw new InvalidOperationException(
@@ -78,30 +124,78 @@ if (Encoding.UTF8.GetByteCount(token) < 64)
 var key = new SymmetricSecurityKey(
     Encoding.UTF8.GetBytes(token));
 
+var platformAudience = SaasCredentials.PlatformAudience(builder.Configuration);
+if (string.Equals(audience, platformAudience, StringComparison.Ordinal))
+{
+    throw new InvalidOperationException("Tenant and platform JWT audiences must be distinct.");
+}
+
+TokenValidationParameters CreateTokenValidation(string validAudience) => new()
+{
+    ValidateIssuer = true,
+    ValidateAudience = true,
+    ValidateLifetime = true,
+    ValidateIssuerSigningKey = true,
+    ValidIssuer = issuer,
+    ValidAudience = validAudience,
+    IgnoreTrailingSlashWhenValidatingAudience = false,
+    IssuerSigningKey = key,
+    ClockSkew = TimeSpan.Zero,
+    ValidAlgorithms = [SecurityAlgorithms.HmacSha512]
+};
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.TokenValidationParameters =
-            new TokenValidationParameters
+        options.TokenValidationParameters = CreateTokenValidation(audience);
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
             {
-                ValidateIssuer = true,
-                ValidateAudience = true,
-                ValidateLifetime = true,
-                ValidateIssuerSigningKey = true,
+                var companyId = CurrentTenant.Resolve(context.Principal);
+                if (companyId is null ||
+                    context.Principal?.FindFirst(SaasCredentials.TokenTypeClaim)?.Value != SaasCredentials.CompanyUser ||
+                    !long.TryParse(context.Principal.FindFirst(SaasCredentials.CompanyVersionClaim)?.Value, out var companyVersion) ||
+                    !Guid.TryParse(context.Principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
+                    context.Principal.FindFirstValue(ClaimTypes.Role) is not { Length: > 0 } roleName ||
+                    userId == Guid.Empty)
+                {
+                    context.Fail("A valid company claim is required.");
+                    return;
+                }
 
-                ValidIssuer = issuer,
-                ValidAudience = audience,
-                IssuerSigningKey = key,
-
-                ClockSkew = TimeSpan.Zero
-            };
+                var db = context.HttpContext.RequestServices.GetRequiredService<MySqlDbContext>();
+                // JWT validation runs before HttpContext.User is set. Bind the lookup to the verified identifiers.
+                var users = db.Users.AsNoTracking().IgnoreQueryFilters([MySqlDbContext.TenantFilter]);
+                if (!await db.Companies.AsNoTracking().AnyAsync(company => company.CompanyId == companyId &&
+                    company.IsActive && company.EmailVerifiedAt != null && company.AuthVersion == companyVersion &&
+                    users.Any(user => user.CompanyId == company.CompanyId && user.UserID == userId && user.IsActive &&
+                        db.Roles.Any(role => role.RoleId == user.RoleId && role.RoleName == roleName)),
+                    context.HttpContext.RequestAborted))
+                    context.Fail("The account or company session is unavailable.");
+            }
+        };
+    })
+    .AddJwtBearer(PlatformAccess.Scheme, options =>
+    {
+        options.TokenValidationParameters = CreateTokenValidation(platformAudience);
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var db = context.HttpContext.RequestServices.GetRequiredService<MySqlDbContext>();
+                if (!await PlatformAccess.IsActiveAdminAsync(context.Principal, db, context.HttpContext.RequestAborted))
+                    context.Fail("An active platform administrator is required.");
+            }
+        };
     });
 
 
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy(PlatformAccess.Policy, policy => policy
+        .AddAuthenticationSchemes(PlatformAccess.Scheme).RequireAuthenticatedUser());
 
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
@@ -152,17 +246,18 @@ builder.Services.AddHttpClient<IGitHubService, GitHubService>(
         client.DefaultRequestHeaders.Add(
             "X-GitHub-Api-Version", "2026-03-10");
 
-        var githubToken = builder.Configuration["GitHub:Token"];
-        if (!string.IsNullOrWhiteSpace(githubToken))
-        {
-            client.DefaultRequestHeaders.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", githubToken);
-        }
-
         client.Timeout = TimeSpan.FromSeconds(15);
     });
 
 var app = builder.Build();
+
+if (bootstrapPlatformAdmin)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<PlatformAuthServices>().BootstrapAsync(CancellationToken.None);
+    Console.WriteLine("Platform administrator provisioned.");
+    return;
+}
 
 if (forwardedHeadersEnabled)
 {
@@ -211,10 +306,11 @@ if (app.Environment.IsDevelopment())
 }
 
 
+app.UseRouting();
 app.UseCors("Frontend");
 
-
 app.UseAuthentication();
+app.UseRateLimiter();
 
 
 app.UseAuthorization();
