@@ -35,7 +35,8 @@ public class TaskServices : ITaskServices
 
     public async Task<bool> CreateTaskAsync(CreateTaskDto createTaskDto, Guid currentUserID, CancellationToken cancellationToken)
     {
-        var project = await _mySqlDbContext.Projects.FirstOrDefaultAsync(p => p.ProjectId == createTaskDto.ProjectID && !p.IsDeleted, cancellationToken);
+        var project = await _mySqlDbContext.Projects.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.ProjectId == createTaskDto.ProjectID, cancellationToken);
         if (project == null)
         {
             throw new AppException(StatusCodes.Status404NotFound, "Project not found");
@@ -66,7 +67,7 @@ public class TaskServices : ITaskServices
             CreatedAt = DateTime.UtcNow
         };
 
-        await _mySqlDbContext.Tasks.AddAsync(task);
+        _mySqlDbContext.Tasks.Add(task);
         _activityLogService.Add(project.ProjectId, project.ProjectName, currentUser.UserID, currentUser.FullName, "TaskCreated", $"{currentUser.FullName} created task \"{task.Title}\" in project \"{project.ProjectName}\".", task.TaskId, task.Title);
         await _mySqlDbContext.SaveChangesAsync(cancellationToken);
         return true;

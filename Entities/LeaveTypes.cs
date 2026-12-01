@@ -1,7 +1,9 @@
 namespace DevTaskHubBackend.Entities;
 
-public class LeaveTypes
+public class LeaveTypes : ICompanyScoped
 {
+    public Guid CompanyId { get; set; }
+
     public Guid LeaveTypeId { get; set; }
 
     public string Name { get; set; } = string.Empty;

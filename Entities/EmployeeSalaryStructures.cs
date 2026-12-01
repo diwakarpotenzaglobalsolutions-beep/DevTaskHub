@@ -1,7 +1,9 @@
 namespace DevTaskHubBackend.Entities;
 
-public class EmployeeSalaryStructures
+public class EmployeeSalaryStructures : ICompanyScoped
 {
+    public Guid CompanyId { get; set; }
+
     public Guid EmployeeSalaryStructureId { get; set; }
     public Guid UserId { get; set; }
 

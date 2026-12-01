@@ -10,7 +10,7 @@
         "projectUniqueName": "/Users/apple/Desktop/DevTaskCRM/DevTaskHub/DevTaskHubBackend.csproj",
         "projectName": "DevTaskHubBackend",
         "projectPath": "/Users/apple/Desktop/DevTaskCRM/DevTaskHub/DevTaskHubBackend.csproj",
-        "packagesPath": "/var/folders/1q/j0wq12pn5dl_7qg20lr_835m0000gn/T/cursor-sandbox-cache/d79347aeb814c017dc6287950e54f47d/nuget",
+        "packagesPath": "/var/folders/1q/j0wq12pn5dl_7qg20lr_835m0000gn/T/cursor-sandbox-cache/70fea3098f29b19f10588f9f1e6768d3/nuget",
         "outputPath": "/Users/apple/Desktop/DevTaskCRM/DevTaskHub/obj/",
         "projectStyle": "PackageReference",
         "configFilePaths": [
@@ -114,12 +114,6 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
-          "downloadDependencies": [
-            {
-              "name": "Microsoft.NETCore.App.Host.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            }
-          ],
           "frameworkReferences": {
             "Microsoft.AspNetCore.App": {
               "privateAssets": "none"
@@ -543,11 +537,6 @@
             "System.Xml.XPath": "(,4.3.32767]",
             "System.Xml.XPath.XDocument": "(,5.0.32767]"
           }
-        }
-      },
-      "runtimes": {
-        "win-x64": {
-          "#import": []
         }
       }
     }

@@ -1,7 +1,9 @@
 namespace DevTaskHubBackend.Entities;
 
-public class SalarySlips
+public class SalarySlips : ICompanyScoped
 {
+    public Guid CompanyId { get; set; }
+
     public const string StatusBySalary = "Published";
 
     public Guid SalarySlipId { get; set; }

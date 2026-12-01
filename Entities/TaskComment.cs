@@ -2,8 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DevTaskHubBackend.Entities;
 
-public class TaskComment : BaseEntity
+public class TaskComment : BaseEntity, ICompanyScoped
 {
+    public Guid CompanyId { get; set; }
+
     [Key]
     public Guid TaskCommentId { get; set; }
 

@@ -66,7 +66,7 @@ namespace DevTaskHubBackend.Controllers
         {
             Guid currentUserID = User.GetUserId();
 
-            await _taskServices.AssignTaskAsync(request, currentUserID);
+            await _taskServices.AssignTaskAsync(request, currentUserID, cancellationToken);
 
             return Ok(new
             {

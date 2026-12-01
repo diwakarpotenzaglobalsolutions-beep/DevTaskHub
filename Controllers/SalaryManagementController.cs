@@ -20,10 +20,10 @@ namespace DevTaskHubBackend.Controllers
         }
         [HttpPost("Create-Salary-Structure")]
         [RoleAuthorize(UserRole.Admin, UserRole.Hr)]
-        public async Task<IActionResult> CreateSalaryStructure([FromBody] CreateSalaryStructureDto dto)
+        public async Task<IActionResult> CreateSalaryStructure([FromBody] CreateSalaryStructureDto dto, CancellationToken cancellationToken)
         {
             Guid currentUserId = User.GetUserId();
-            bool result = await _salaryManagementServices.CreateSalaryStructureAsync(currentUserId, dto);
+            bool result = await _salaryManagementServices.CreateSalaryStructureAsync(currentUserId, dto, cancellationToken);
             return Ok(new
             {
                 status = result,
@@ -32,10 +32,10 @@ namespace DevTaskHubBackend.Controllers
         }
         [HttpPut("Update-Salary-Structure/{salaryID:guid}")]
         [RoleAuthorize(UserRole.Admin, UserRole.Hr)]
-        public async Task<IActionResult> UpdateSalaryStructure(Guid salaryID, [FromBody] CreateSalaryStructureDto createSalaryStructureDto)
+        public async Task<IActionResult> UpdateSalaryStructure(Guid salaryID, [FromBody] CreateSalaryStructureDto createSalaryStructureDto, CancellationToken cancellationToken)
         {
             Guid currentUserId = User.GetUserId();
-            bool result = await _salaryManagementServices.UpdateSalaryStructureAsync(salaryID, createSalaryStructureDto, currentUserId);
+            bool result = await _salaryManagementServices.UpdateSalaryStructureAsync(salaryID, createSalaryStructureDto, currentUserId, cancellationToken);
             return Ok(new
             {
                 status = result,
@@ -47,7 +47,7 @@ namespace DevTaskHubBackend.Controllers
         public async Task<IActionResult> GetEmployeeSalaries([FromQuery] Guid? userId, CancellationToken cancellationToken)
         {
             Guid currentUserId = User.GetUserId();
-            var result = await _salaryManagementServices.GetEmployeeSalariesAsync(userId, currentUserId);
+            var result = await _salaryManagementServices.GetEmployeeSalariesAsync(userId, currentUserId, cancellationToken);
 
             return Ok(new
             {
@@ -58,9 +58,9 @@ namespace DevTaskHubBackend.Controllers
         }
         [HttpPost("Calculate-Salary")]
         [RoleAuthorize(UserRole.Admin, UserRole.Hr)]
-        public async Task<IActionResult> CalculateSalary([FromBody] CalculateSalaryDto dto)
+        public async Task<IActionResult> CalculateSalary([FromBody] CalculateSalaryDto dto, CancellationToken cancellationToken)
         {
-            var result = await _salaryManagementServices.CalculateSalaryAsync(dto);
+            var result = await _salaryManagementServices.CalculateSalaryAsync(dto, cancellationToken);
 
             return Ok(new
             {
@@ -71,9 +71,9 @@ namespace DevTaskHubBackend.Controllers
         }
         [HttpPost("Generate-Salary-Slip")]
         [RoleAuthorize(UserRole.Admin, UserRole.Hr)]
-        public async Task<IActionResult> GenerateSalarySlip([FromBody] CalculateSalaryDto dto)
+        public async Task<IActionResult> GenerateSalarySlip([FromBody] CalculateSalaryDto dto, CancellationToken cancellationToken)
         {
-            var salarySlipId = await _salaryManagementServices.GenerateSalarySlipAsync(dto);
+            var salarySlipId = await _salaryManagementServices.GenerateSalarySlipAsync(dto, cancellationToken);
 
             return Ok(new
             {
@@ -96,10 +96,10 @@ namespace DevTaskHubBackend.Controllers
 
         [HttpGet("Get-Salary-Slip/{id:guid}")]
         [RoleAuthorize(UserRole.Admin, UserRole.Hr)]
-        public async Task<IActionResult> GetSalarySlip(Guid id)
+        public async Task<IActionResult> GetSalarySlip(Guid id, CancellationToken cancellationToken)
         {
             var currentUserId = User.GetUserId();
-            var result = await _salaryManagementServices.GetSalarySlipAsync(id, currentUserId);
+            var result = await _salaryManagementServices.GetSalarySlipAsync(id, currentUserId, cancellationToken);
             return Ok(new
             {
                 status = true,
@@ -109,12 +109,12 @@ namespace DevTaskHubBackend.Controllers
         }
 
         [HttpGet("Get-My-Salary-Slips")]
-        [RoleAuthorize(UserRole.Admin, UserRole.Hr, UserRole.Developer)]
-        public async Task<IActionResult> GetMySalarySlips()
+        [RoleAuthorize(UserRole.Admin, UserRole.Hr, UserRole.Manager, UserRole.Developer)]
+        public async Task<IActionResult> GetMySalarySlips(CancellationToken cancellationToken)
         {
             var currentUserId = User.GetUserId();
 
-            var result = await _salaryManagementServices.GetMySalarySlipsAsync(currentUserId);
+            var result = await _salaryManagementServices.GetMySalarySlipsAsync(currentUserId, cancellationToken);
 
             return Ok(new
             {
@@ -124,13 +124,13 @@ namespace DevTaskHubBackend.Controllers
             });
         }
         [HttpGet("Download-Salary-Slip/{id:guid}")]
-        [RoleAuthorize(UserRole.Admin, UserRole.Hr, UserRole.Developer)]
-        public async Task<IActionResult> DownloadSalarySlip(Guid id)
+        [RoleAuthorize(UserRole.Admin, UserRole.Hr, UserRole.Manager, UserRole.Developer)]
+        public async Task<IActionResult> DownloadSalarySlip(Guid id, CancellationToken cancellationToken)
         {
             var currentUserId = User.GetUserId();
 
             var (pdfBytes, fileName) =
-                await _salaryManagementServices.DownloadSalarySlipAsync(id, currentUserId);
+                await _salaryManagementServices.DownloadSalarySlipAsync(id, currentUserId, cancellationToken);
 
             Response.Headers.CacheControl = "no-store";
             Response.Headers.Pragma = "no-cache";

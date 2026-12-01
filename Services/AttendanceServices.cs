@@ -239,16 +239,17 @@ public class AttendanceServices : IAttendanceServices
 
         var selectedDate = date ?? DateOnly.FromDateTime(localTime);
 
-        var developers = await _mySqlDbContext.Users.AsNoTracking()
+        var assigned = _mySqlDbContext.Users.AsNoTracking()
             .Where(developer => developer.ManagerId == currentUserID
                 && developer.RoleId == UserRole.Developer.ToId()
                 && developer.IsActive
-                && !developer.IsDeleted)
+                && !developer.IsDeleted);
+        var developers = await assigned
             .OrderBy(developer => developer.FullName)
             .Select(developer => new { developer.UserID, developer.FullName })
             .ToListAsync(cancellationToken);
 
-        var attendanceByUser = await AttendanceForDateAsync(selectedDate, cancellationToken);
+        var attendanceByUser = await AttendanceForDateAsync(selectedDate, assigned.Select(user => user.UserID), cancellationToken);
 
         return developers.Select(developer =>
             ToAttendanceHistory(developer.UserID, developer.FullName, selectedDate, attendanceByUser.GetValueOrDefault(developer.UserID)))
@@ -293,7 +294,7 @@ public async Task<List<AttendanceHistoryDto>> GetAllAttendanceAsync(Guid current
         .Select(employee => new { employee.UserID, employee.FullName })
         .ToListAsync(cancellationToken);
 
-    var attendanceByUser = await AttendanceForDateAsync(selectedDate, cancellationToken);
+    var attendanceByUser = await AttendanceForDateAsync(selectedDate, employees.Select(user => user.UserID), cancellationToken);
 
     return people
         .Select(employee => ToAttendanceHistory(employee.UserID, employee.FullName, selectedDate, attendanceByUser.GetValueOrDefault(employee.UserID)))
@@ -368,11 +369,12 @@ public async Task<List<AttendanceHistoryDto>> GetAllAttendanceAsync(Guid current
 
     }
 
-    private async Task<Dictionary<Guid, Attendance>> AttendanceForDateAsync(DateOnly date, CancellationToken cancellationToken)
+    private async Task<Dictionary<Guid, Attendance>> AttendanceForDateAsync(DateOnly date, IQueryable<Guid> userIds,
+        CancellationToken cancellationToken)
     {
-        var attendance = await _mySqlDbContext.Attendances.AsNoTracking().Where(row => row.AttendanceDate == date).ToListAsync(cancellationToken);
-
-        return attendance.ToDictionary(row => row.UserId);
+        return await _mySqlDbContext.Attendances.AsNoTracking()
+            .Where(row => row.AttendanceDate == date && userIds.Contains(row.UserId))
+            .ToDictionaryAsync(row => row.UserId, cancellationToken);
     }
 
     private static AttendanceHistoryDto ToAttendanceHistory(Guid userId, string fullName, DateOnly date, Attendance? attendance)

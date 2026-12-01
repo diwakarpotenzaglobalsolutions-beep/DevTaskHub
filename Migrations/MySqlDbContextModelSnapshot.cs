@@ -75,6 +75,11 @@ namespace DevTaskHubBackend.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("varchar(40)");
 
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -116,8 +121,18 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("ActivityLogId");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("TargetUserId")
                         .HasDatabaseName("IX_ActivityLogs_TargetUser");
+
+                    b.HasIndex("CompanyId", "ProjectId");
+
+                    b.HasIndex("CompanyId", "TargetUserId");
+
+                    b.HasIndex("CompanyId", "TaskId");
+
+                    b.HasIndex("CompanyId", "UserId");
 
                     b.HasIndex("ProjectId", "CreatedAt")
                         .HasDatabaseName("IX_ActivityLogs_Project_Created");
@@ -142,6 +157,11 @@ namespace DevTaskHubBackend.Migrations
 
                     b.Property<DateTime?>("CheckOutTime")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -170,11 +190,109 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("AttendanceId");
 
-                    b.HasIndex("UserId", "AttendanceDate")
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("CompanyId", "UserId", "AttendanceDate")
                         .IsUnique()
                         .HasDatabaseName("UX_Attendances_User_Date");
 
                     b.ToTable("Attendances");
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.Companies", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
+
+                    b.Property<long>("AuthVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
+
+                    b.Property<string>("CompanyName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime(6)")
+                        .HasDefaultValueSql("(UTC_TIMESTAMP(6))");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)");
+
+                    b.Property<DateTime?>("EmailVerifiedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
+                    b.Property<byte[]>("LogoContent")
+                        .HasColumnType("longblob");
+
+                    b.Property<string>("LogoContentType")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("PrimaryColor")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("varchar(7)");
+
+                    b.Property<string>("SecondaryColor")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("varchar(7)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("VerificationExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("VerificationSentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("VerificationTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("CompanyId");
+
+                    b.HasIndex("CompanyCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Companies_CompanyCode");
+
+                    b.ToTable("Companies");
+
+                    b.HasData(
+                        new
+                        {
+                            CompanyId = new Guid("01a22b59-a1ab-79a9-8169-b1dc851fe1a6"),
+                            AuthVersion = 0L,
+                            CompanyCode = "LEGACY-01A22B59-A1AB-79A9-8169-B1DC851FE1A6",
+                            CompanyName = "Legacy Company",
+                            CreatedAt = new DateTime(2026, 11, 30, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Email = "legacy-company@example.invalid",
+                            EmailVerifiedAt = new DateTime(2026, 11, 30, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            PrimaryColor = "#0F766E",
+                            SecondaryColor = "#FB7185"
+                        });
                 });
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.EmployeeLeaveBalances", b =>
@@ -186,6 +304,11 @@ namespace DevTaskHubBackend.Migrations
                     b.Property<decimal>("AllocatedDays")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -208,9 +331,11 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("EmployeeLeaveBalanceId");
 
-                    b.HasIndex("LeaveTypeId");
+                    b.HasIndex("CompanyId");
 
-                    b.HasIndex("UserId", "LeaveTypeId", "Year")
+                    b.HasIndex("CompanyId", "LeaveTypeId");
+
+                    b.HasIndex("CompanyId", "UserId", "LeaveTypeId", "Year")
                         .IsUnique()
                         .HasDatabaseName("UX_EmployeeLeaveBalances_User_LeaveType_Year");
 
@@ -226,6 +351,11 @@ namespace DevTaskHubBackend.Migrations
                     b.Property<decimal>("BasicSalary")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -262,6 +392,8 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("EmployeeSalaryStructureId");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("UserId", "EffectiveFrom");
 
                     b.ToTable("EmployeeSalaryStructures");
@@ -272,6 +404,11 @@ namespace DevTaskHubBackend.Migrations
                     b.Property<Guid>("LeaveRequestId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -319,11 +456,13 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("LeaveRequestId");
 
-                    b.HasIndex("LeaveTypeId");
+                    b.HasIndex("CompanyId");
 
-                    b.HasIndex("ReviewedByUserId");
+                    b.HasIndex("CompanyId", "LeaveTypeId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("CompanyId", "ReviewedByUserId");
+
+                    b.HasIndex("CompanyId", "UserId");
 
                     b.ToTable("LeaveRequests");
                 });
@@ -340,6 +479,11 @@ namespace DevTaskHubBackend.Migrations
                     b.Property<decimal>("AnnualQuota")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -365,7 +509,63 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("LeaveTypeId");
 
+                    b.HasIndex("CompanyId");
+
                     b.ToTable("LeaveTypes");
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.PlatformAdmins", b =>
+                {
+                    b.Property<Guid>("PlatformAdminId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime(6)")
+                        .HasDefaultValueSql("(UTC_TIMESTAMP(6))");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
+                    b.Property<long?>("LastTotpStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("NextMfaAttemptAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("TotpSecretProtected")
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("PlatformAdminId");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PlatformAdmins_Email");
+
+                    b.ToTable("PlatformAdmins");
                 });
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.ProjectMember", b =>
@@ -373,6 +573,11 @@ namespace DevTaskHubBackend.Migrations
                     b.Property<Guid>("ProjectMemberId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -390,12 +595,16 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("ProjectMemberId");
 
-                    b.HasIndex("ProjectId", "UserId")
-                        .IsUnique()
-                        .HasDatabaseName("UX_ProjectMembers_Project_User");
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("CompanyId", "UserId");
 
                     b.HasIndex("UserId", "ProjectId")
                         .HasDatabaseName("IX_ProjectMembers_User_Project");
+
+                    b.HasIndex("CompanyId", "ProjectId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ProjectMembers_Project_User");
 
                     b.ToTable("ProjectMembers");
                 });
@@ -408,6 +617,11 @@ namespace DevTaskHubBackend.Migrations
 
                     b.Property<Guid>("AssignedToUserId")
                         .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -460,9 +674,13 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("ProjectId");
 
-                    b.HasIndex("AssignedToUserId");
+                    b.HasIndex("CompanyId");
 
-                    b.HasIndex("GitHubOwner", "GitHubRepoName")
+                    b.HasIndex("CompanyId", "AssignedToUserId");
+
+                    b.HasIndex("CompanyId", "CreatedByUserId");
+
+                    b.HasIndex("CompanyId", "GitHubOwner", "GitHubRepoName")
                         .IsUnique()
                         .HasDatabaseName("UX_Projects_GitHubRepo");
 
@@ -488,6 +706,11 @@ namespace DevTaskHubBackend.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
+
                     b.Property<string>("ItemName")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -503,7 +726,9 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("SalarySlipItemId");
 
-                    b.HasIndex("SalarySlipId");
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("CompanyId", "SalarySlipId");
 
                     b.ToTable("SalarySlipItems");
                 });
@@ -513,6 +738,11 @@ namespace DevTaskHubBackend.Migrations
                     b.Property<Guid>("SalarySlipId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<Guid>("EmployeeSalaryStructureId")
                         .HasColumnType("char(36)");
@@ -547,7 +777,7 @@ namespace DevTaskHubBackend.Migrations
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)")
-                        .HasDefaultValue("Draft");
+                        .HasDefaultValue("Published");
 
                     b.Property<decimal>("TotalDeductions")
                         .HasPrecision(18, 2)
@@ -569,9 +799,11 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("SalarySlipId");
 
-                    b.HasIndex("EmployeeSalaryStructureId");
+                    b.HasIndex("CompanyId");
 
-                    b.HasIndex("UserId", "Year", "Month")
+                    b.HasIndex("CompanyId", "UserId", "EmployeeSalaryStructureId");
+
+                    b.HasIndex("CompanyId", "UserId", "Year", "Month")
                         .IsUnique()
                         .HasDatabaseName("UX_SalarySlips_User_Year_Month");
 
@@ -581,11 +813,133 @@ namespace DevTaskHubBackend.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DevTaskHubBackend.Entities.Subscription", b =>
+                {
+                    b.Property<Guid>("SubscriptionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime(6)")
+                        .HasDefaultValueSql("(UTC_TIMESTAMP(6))");
+
+                    b.Property<Guid>("CreatedByPlatformAdminId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("EmployeeLimit")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("EndsOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("PlanName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<DateTime>("StartsOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid?>("SubscriptionPlanId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("SubscriptionId");
+
+                    b.HasIndex("CreatedByPlatformAdminId");
+
+                    b.HasIndex("SubscriptionPlanId");
+
+                    b.HasIndex("CompanyId", "Status")
+                        .HasDatabaseName("IX_Subscriptions_Company_Status");
+
+                    b.ToTable("Subscriptions", t =>
+                        {
+                            t.HasCheckConstraint("CK_Subscriptions_Status", "`Status` IN ('Active', 'Expired', 'Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SubscriptionPlan", b =>
+                {
+                    b.Property<Guid>("SubscriptionPlanId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime(6)")
+                        .HasDefaultValueSql("(UTC_TIMESTAMP(6))");
+
+                    b.Property<Guid>("CreatedByPlatformAdminId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("DurationMonths")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeLimit")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("PlanName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("SubscriptionPlanId");
+
+                    b.HasIndex("CreatedByPlatformAdminId");
+
+                    b.HasIndex("PlanName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SubscriptionPlans_PlanName");
+
+                    b.ToTable("SubscriptionPlans", t =>
+                        {
+                            t.HasCheckConstraint("CK_SubscriptionPlans_DurationMonths", "`DurationMonths` IN ('6', '12', '24', '60')");
+                        });
+                });
+
             modelBuilder.Entity("DevTaskHubBackend.Entities.SupportTicket", b =>
                 {
                     b.Property<Guid>("SupportTicketId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -617,6 +971,10 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("SupportTicketId");
 
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("CompanyId", "RaisedByUserId");
+
                     b.HasIndex("RaisedByUserId", "CreatedAt")
                         .HasDatabaseName("IX_SupportTickets_RaisedBy_Created");
 
@@ -628,11 +986,57 @@ namespace DevTaskHubBackend.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SupportTicketComment", b =>
+                {
+                    b.Property<Guid>("SupportTicketCommentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AuthorUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("SupportTicketId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime(6)")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP(6)");
+
+                    b.HasKey("SupportTicketCommentId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("CompanyId", "AuthorUserId");
+
+                    b.HasIndex("CompanyId", "SupportTicketId", "CreatedAt");
+
+                    b.ToTable("SupportTicketComments");
+                });
+
             modelBuilder.Entity("DevTaskHubBackend.Entities.SupportTicketRecipient", b =>
                 {
                     b.Property<Guid>("SupportTicketRecipientId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<Guid>("SupportTicketId")
                         .HasColumnType("char(36)");
@@ -642,14 +1046,113 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("SupportTicketRecipientId");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("UserId")
                         .HasDatabaseName("IX_SupportTicketRecipients_User");
 
-                    b.HasIndex("SupportTicketId", "UserId")
+                    b.HasIndex("CompanyId", "UserId");
+
+                    b.HasIndex("CompanyId", "SupportTicketId", "UserId")
                         .IsUnique()
                         .HasDatabaseName("UX_SupportTicketRecipients_Ticket_User");
 
                     b.ToTable("SupportTicketRecipients");
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SystemAdminProfile", b =>
+                {
+                    b.Property<Guid>("SystemAdminProfileId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(250)
+                        .HasColumnType("varchar(250)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime(6)")
+                        .HasDefaultValueSql("(UTC_TIMESTAMP(6))");
+
+                    b.Property<string>("Designation")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<Guid>("PlatformAdminId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("SystemAdminProfileId");
+
+                    b.HasIndex("PlatformAdminId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SystemAdminProfiles_PlatformAdminId");
+
+                    b.ToTable("SystemAdminProfiles");
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SystemSetting", b =>
+                {
+                    b.Property<Guid>("SystemSettingId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime(6)")
+                        .HasDefaultValueSql("(UTC_TIMESTAMP(6))");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<string>("PlatformName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<string>("SupportEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)");
+
+                    b.Property<string>("SupportPhone")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<int>("TrialDays")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("UpdatedByPlatformAdminId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("SystemSettingId");
+
+                    b.HasIndex("UpdatedByPlatformAdminId");
+
+                    b.ToTable("SystemSettings");
+
+                    b.HasData(
+                        new
+                        {
+                            SystemSettingId = new Guid("01a22bde-5e77-7000-8000-000000000001"),
+                            CreatedAt = new DateTime(2026, 11, 30, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Currency = "INR",
+                            PlatformName = "DevTaskHub",
+                            SupportEmail = "support@devtaskhub.example",
+                            TrialDays = 14
+                        });
                 });
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.TaskComment", b =>
@@ -662,6 +1165,11 @@ namespace DevTaskHubBackend.Migrations
                         .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -684,8 +1192,14 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("TaskCommentId");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("UserId")
                         .HasDatabaseName("IX_TaskComments_User");
+
+                    b.HasIndex("CompanyId", "TaskId");
+
+                    b.HasIndex("CompanyId", "UserId");
 
                     b.HasIndex("TaskId", "CreatedAt")
                         .HasDatabaseName("IX_TaskComments_Task_Created");
@@ -705,6 +1219,11 @@ namespace DevTaskHubBackend.Migrations
                     b.Property<string>("Comment")
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -773,12 +1292,16 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("TaskId");
 
-                    b.HasIndex("CreatedByUserId");
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("CompanyId", "AssignedToUserId");
+
+                    b.HasIndex("CompanyId", "CreatedByUserId");
 
                     b.HasIndex("ProjectId", "CreatedAt")
                         .HasDatabaseName("IX_Tasks_Project_Created");
 
-                    b.HasIndex("ProjectId", "GitHubPRNumber")
+                    b.HasIndex("CompanyId", "ProjectId", "GitHubPRNumber")
                         .IsUnique()
                         .HasDatabaseName("UX_Tasks_Project_PullRequest");
 
@@ -803,6 +1326,11 @@ namespace DevTaskHubBackend.Migrations
                     b.Property<Guid>("UserID")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)")
+                        .HasAnnotation("MySQL:Collation", "utf8mb4_unicode_ci");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -843,6 +1371,16 @@ namespace DevTaskHubBackend.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasDefaultValue(false);
 
+                    b.Property<long?>("LastTotpStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("LoginChallengeExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("LoginChallengeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<Guid?>("ManagerId")
                         .HasColumnType("char(36)");
 
@@ -854,6 +1392,13 @@ namespace DevTaskHubBackend.Migrations
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
+
+                    b.Property<string>("ProfileImage")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<long>("RefreshCompanyVersion")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("RefreshToken")
                         .IsRequired()
@@ -887,22 +1432,26 @@ namespace DevTaskHubBackend.Migrations
 
                     b.HasKey("UserID");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("UX_Users_Email");
 
-                    b.HasIndex("GitHubId")
-                        .IsUnique()
-                        .HasDatabaseName("UX_Users_GitHubId");
-
-                    b.HasIndex("GitHubUserName")
-                        .IsUnique()
-                        .HasDatabaseName("UX_Users_GitHubUserName");
-
                     b.HasIndex("ManagerId")
                         .HasDatabaseName("IX_Users_ManagerId");
 
-                    b.HasIndex("PhoneNumber")
+                    b.HasIndex("CompanyId", "GitHubId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Users_GitHubId");
+
+                    b.HasIndex("CompanyId", "GitHubUserName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Users_GitHubUserName");
+
+                    b.HasIndex("CompanyId", "ManagerId");
+
+                    b.HasIndex("CompanyId", "PhoneNumber")
                         .IsUnique()
                         .HasDatabaseName("UX_Users_PhoneNumber");
 
@@ -920,44 +1469,74 @@ namespace DevTaskHubBackend.Migrations
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.ActivityLog", b =>
                 {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DevTaskHubBackend.Entities.Projects", null)
                         .WithMany()
-                        .HasForeignKey("ProjectId")
+                        .HasForeignKey("CompanyId", "ProjectId")
+                        .HasPrincipalKey("CompanyId", "ProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("DevTaskHubBackend.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("TargetUserId")
+                        .HasForeignKey("CompanyId", "TargetUserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DevTaskHubBackend.Entities.Tasks", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "TaskId")
+                        .HasPrincipalKey("CompanyId", "TaskId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DevTaskHubBackend.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CompanyId", "UserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.Attendance", b =>
                 {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DevTaskHubBackend.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CompanyId", "UserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.EmployeeLeaveBalances", b =>
                 {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DevTaskHubBackend.Entities.LeaveTypes", "LeaveType")
                         .WithMany()
-                        .HasForeignKey("LeaveTypeId")
+                        .HasForeignKey("CompanyId", "LeaveTypeId")
+                        .HasPrincipalKey("CompanyId", "LeaveTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("DevTaskHubBackend.Entities.User", "User")
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CompanyId", "UserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -968,9 +1547,16 @@ namespace DevTaskHubBackend.Migrations
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.EmployeeSalaryStructures", b =>
                 {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DevTaskHubBackend.Entities.User", "User")
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CompanyId", "UserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -979,20 +1565,29 @@ namespace DevTaskHubBackend.Migrations
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.LeaveRequests", b =>
                 {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DevTaskHubBackend.Entities.LeaveTypes", "LeaveType")
                         .WithMany()
-                        .HasForeignKey("LeaveTypeId")
+                        .HasForeignKey("CompanyId", "LeaveTypeId")
+                        .HasPrincipalKey("CompanyId", "LeaveTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("DevTaskHubBackend.Entities.User", "ReviewedByUser")
                         .WithMany()
-                        .HasForeignKey("ReviewedByUserId")
+                        .HasForeignKey("CompanyId", "ReviewedByUserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DevTaskHubBackend.Entities.User", "User")
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CompanyId", "UserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -1003,41 +1598,73 @@ namespace DevTaskHubBackend.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("DevTaskHubBackend.Entities.LeaveTypes", b =>
+                {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DevTaskHubBackend.Entities.ProjectMember", b =>
                 {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DevTaskHubBackend.Entities.Projects", null)
                         .WithMany()
-                        .HasForeignKey("ProjectId")
+                        .HasForeignKey("CompanyId", "ProjectId")
+                        .HasPrincipalKey("CompanyId", "ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("DevTaskHubBackend.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CompanyId", "UserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.Projects", b =>
                 {
-                    b.HasOne("DevTaskHubBackend.Entities.User", null)
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
                         .WithMany()
-                        .HasForeignKey("AssignedToUserId")
+                        .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("DevTaskHubBackend.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("CreatedByUserId")
+                        .HasForeignKey("CompanyId", "AssignedToUserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DevTaskHubBackend.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "CreatedByUserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.SalarySlipItems", b =>
                 {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DevTaskHubBackend.Entities.SalarySlips", "SalarySlip")
                         .WithMany()
-                        .HasForeignKey("SalarySlipId")
+                        .HasForeignKey("CompanyId", "SalarySlipId")
+                        .HasPrincipalKey("CompanyId", "SalarySlipId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1046,15 +1673,23 @@ namespace DevTaskHubBackend.Migrations
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.SalarySlips", b =>
                 {
-                    b.HasOne("DevTaskHubBackend.Entities.EmployeeSalaryStructures", "EmployeeSalaryStructure")
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
                         .WithMany()
-                        .HasForeignKey("EmployeeSalaryStructureId")
+                        .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("DevTaskHubBackend.Entities.User", "User")
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CompanyId", "UserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DevTaskHubBackend.Entities.EmployeeSalaryStructures", "EmployeeSalaryStructure")
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "UserId", "EmployeeSalaryStructureId")
+                        .HasPrincipalKey("CompanyId", "UserId", "EmployeeSalaryStructureId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -1063,77 +1698,185 @@ namespace DevTaskHubBackend.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("DevTaskHubBackend.Entities.Subscription", b =>
+                {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DevTaskHubBackend.Entities.PlatformAdmins", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByPlatformAdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DevTaskHubBackend.Entities.SubscriptionPlan", null)
+                        .WithMany()
+                        .HasForeignKey("SubscriptionPlanId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SubscriptionPlan", b =>
+                {
+                    b.HasOne("DevTaskHubBackend.Entities.PlatformAdmins", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByPlatformAdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DevTaskHubBackend.Entities.SupportTicket", b =>
                 {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DevTaskHubBackend.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("RaisedByUserId")
+                        .HasForeignKey("CompanyId", "RaisedByUserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SupportTicketComment", b =>
+                {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DevTaskHubBackend.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "AuthorUserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DevTaskHubBackend.Entities.SupportTicket", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "SupportTicketId")
+                        .HasPrincipalKey("CompanyId", "SupportTicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.SupportTicketRecipient", b =>
                 {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DevTaskHubBackend.Entities.SupportTicket", null)
                         .WithMany()
-                        .HasForeignKey("SupportTicketId")
+                        .HasForeignKey("CompanyId", "SupportTicketId")
+                        .HasPrincipalKey("CompanyId", "SupportTicketId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("DevTaskHubBackend.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CompanyId", "UserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SystemAdminProfile", b =>
+                {
+                    b.HasOne("DevTaskHubBackend.Entities.PlatformAdmins", null)
+                        .WithMany()
+                        .HasForeignKey("PlatformAdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DevTaskHubBackend.Entities.SystemSetting", b =>
+                {
+                    b.HasOne("DevTaskHubBackend.Entities.PlatformAdmins", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByPlatformAdminId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("DevTaskHubBackend.Entities.TaskComment", b =>
                 {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DevTaskHubBackend.Entities.Tasks", null)
                         .WithMany()
-                        .HasForeignKey("TaskId")
+                        .HasForeignKey("CompanyId", "TaskId")
+                        .HasPrincipalKey("CompanyId", "TaskId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("DevTaskHubBackend.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("CompanyId", "UserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.Tasks", b =>
                 {
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DevTaskHubBackend.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("AssignedToUserId")
+                        .HasForeignKey("CompanyId", "AssignedToUserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DevTaskHubBackend.Entities.User", null)
                         .WithMany()
-                        .HasForeignKey("CreatedByUserId")
+                        .HasForeignKey("CompanyId", "CreatedByUserId")
+                        .HasPrincipalKey("CompanyId", "UserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("DevTaskHubBackend.Entities.Projects", null)
                         .WithMany()
-                        .HasForeignKey("ProjectId")
+                        .HasForeignKey("CompanyId", "ProjectId")
+                        .HasPrincipalKey("CompanyId", "ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("DevTaskHubBackend.Entities.User", b =>
                 {
-                    b.HasOne("DevTaskHubBackend.Entities.User", null)
+                    b.HasOne("DevTaskHubBackend.Entities.Companies", null)
                         .WithMany()
-                        .HasForeignKey("ManagerId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("DevTaskHubBackend.Data.Role", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("DevTaskHubBackend.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ManagerId")
+                        .HasPrincipalKey("CompanyId", "UserID")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

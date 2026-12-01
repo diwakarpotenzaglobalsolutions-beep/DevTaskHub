@@ -9,9 +9,9 @@ namespace DevTaskHubBackend.Services;
 
 public interface IRoleManageServices
 {
-    Task<bool> AssignRoleAsync(RoleAssignDto roleAssignDto, CancellationToken cancellationToken = default);
+    Task<bool> AssignRoleAsync(Guid currentUserId, RoleAssignDto roleAssignDto, CancellationToken cancellationToken = default);
     Task<List<ProfileResponseDto>> GetAllUserAsync(CancellationToken cancellationToken = default);
-    Task<List<RoleListDto>> GetAllRoleListAsync(CancellationToken cancellationToken=default);
+    Task<List<RoleListDto>> GetAllRoleListAsync(CancellationToken cancellationToken = default);
 }
 
 public class RoleManageServices : IRoleManageServices
@@ -61,8 +61,13 @@ public class RoleManageServices : IRoleManageServices
         }).ToList();
     }
 
-    public async Task<bool> AssignRoleAsync(RoleAssignDto roleAssignDto, CancellationToken cancellationToken)
+    public async Task<bool> AssignRoleAsync(Guid currentUserId, RoleAssignDto roleAssignDto, CancellationToken cancellationToken)
     {
+        var actorRole = await _context.Users.AsNoTracking()
+            .Where(user => user.UserID == currentUserId && user.IsActive)
+            .Select(user => (Guid?)user.RoleId).SingleOrDefaultAsync(cancellationToken);
+        if (actorRole != UserRoles.AdminId && actorRole != UserRoles.HrId)
+            throw new AppException(StatusCodes.Status403Forbidden, "You cannot assign employee roles.");
 
         var user = await _context.Users.FirstOrDefaultAsync(u => u.UserID == roleAssignDto.UserID && !u.IsDeleted, cancellationToken);
 
@@ -79,6 +84,9 @@ public class RoleManageServices : IRoleManageServices
             throw new AppException(StatusCodes.Status400BadRequest, "Invalid role selected.");
         }
 
+        if (actorRole == UserRoles.HrId &&
+            (!CanHrManageRole(user.RoleId) || !CanHrManageRole(roleAssignDto.RoleID)))
+            throw new AppException(StatusCodes.Status403Forbidden, "HR can only assign Manager and Developer roles to those employees.");
 
         if (user.RoleId == roleAssignDto.RoleID)
         {
@@ -112,13 +120,15 @@ public class RoleManageServices : IRoleManageServices
         return true;
     }
 
- public async Task<List<RoleListDto>> GetAllRoleListAsync(CancellationToken cancellationToken)
-{
-    return await _context.Roles.AsNoTracking().OrderBy(r => r.RoleName).Select(role => new RoleListDto
+    private static bool CanHrManageRole(Guid roleId) => roleId == UserRoles.ManagerId || roleId == UserRoles.DeveloperId;
+
+    public async Task<List<RoleListDto>> GetAllRoleListAsync(CancellationToken cancellationToken)
+    {
+        return await _context.Roles.AsNoTracking().OrderBy(r => r.RoleName).Select(role => new RoleListDto
         {
             RoleID = role.RoleId,
             RoleName = role.RoleName
         })
-        .ToListAsync(cancellationToken);
-}
+            .ToListAsync(cancellationToken);
+    }
 }

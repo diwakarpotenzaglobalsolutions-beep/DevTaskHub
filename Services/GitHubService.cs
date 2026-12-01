@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -47,17 +48,20 @@ public class GitHubService : IGitHubService
     private readonly MySqlDbContext _context;
     private readonly IActivityLogService _activityLogService;
     private readonly IGitHubOwnershipVerifier _ownershipVerifier;
+    private readonly string? _profileToken;
 
     public GitHubService(
         HttpClient httpClient,
         MySqlDbContext context,
         IActivityLogService activityLogService,
-        IGitHubOwnershipVerifier ownershipVerifier)
+        IGitHubOwnershipVerifier ownershipVerifier,
+        IConfiguration configuration)
     {
         _httpClient = httpClient;
         _activityLogService = activityLogService;
         _context = context;
         _ownershipVerifier = ownershipVerifier;
+        _profileToken = configuration["GitHub:Token"];
     }
 
     public async Task<GitHubProfileDto> GetGitHubProfileAsync(string username, CancellationToken cancellationToken)
@@ -71,7 +75,7 @@ public class GitHubService : IGitHubService
         var profile = await ReadGitHubAsync<GitHubProfileDto>(
             $"users/{Uri.EscapeDataString(username)}",
             "GitHub account not found.",
-            cancellationToken);
+            cancellationToken, publicProfile: true);
         profile.OwnershipVerified = false;
         profile.OwnershipVerification = "PublicProfileOnly";
         return profile;
@@ -147,7 +151,7 @@ public class GitHubService : IGitHubService
         var canonicalOwner = repo.Owner?.Login ?? owner;
         var canonicalName = string.IsNullOrWhiteSpace(repo.Name) ? repositoryName : repo.Name;
         var alreadyLinked = await _context.Projects
-            .IgnoreQueryFilters()
+            .IgnoreQueryFilters([MySqlDbContext.SoftDeleteFilter])
             .AnyAsync(
                 p => p.ProjectId != project.ProjectId &&
                      p.GitHubOwner == canonicalOwner &&
@@ -290,7 +294,7 @@ public class GitHubService : IGitHubService
         }
 
         var existing = await _context.Tasks
-            .IgnoreQueryFilters()
+            .IgnoreQueryFilters([MySqlDbContext.SoftDeleteFilter])
             .FirstOrDefaultAsync(
                 item => item.ProjectId == project.ProjectId && item.GitHubPRNumber == number && item.TaskId != task.TaskId,
                 cancellationToken);
@@ -421,7 +425,8 @@ public class GitHubService : IGitHubService
             cancellationToken) ?? [];
 
         var items = repositories
-            .Where(repo => repo.Private != true && !string.Equals(repo.Visibility, "private", StringComparison.OrdinalIgnoreCase))
+            .Where(repo => repo.Private != true &&
+                (string.IsNullOrWhiteSpace(repo.Visibility) || string.Equals(repo.Visibility, "public", StringComparison.OrdinalIgnoreCase)))
             .Select(repo => new GitHubPublicRepositoryDto
             {
                 Name = repo.Name,
@@ -599,9 +604,14 @@ public class GitHubService : IGitHubService
         return parsed is PullRequestStatus.Open or PullRequestStatus.Draft ? "open" : "closed";
     }
 
-    private async Task<T> ReadGitHubAsync<T>(string relativeUrl, string notFoundMessage, CancellationToken cancellationToken)
+    private async Task<T> ReadGitHubAsync<T>(string relativeUrl, string notFoundMessage, CancellationToken cancellationToken,
+        bool publicProfile = false)
     {
-        using var response = await _httpClient.GetAsync(relativeUrl, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, relativeUrl);
+        // Repository and pull-request requests must not inherit a platform credential with private repository grants.
+        if (publicProfile && !string.IsNullOrWhiteSpace(_profileToken))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _profileToken);
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             throw new AppException(StatusCodes.Status404NotFound, notFoundMessage);

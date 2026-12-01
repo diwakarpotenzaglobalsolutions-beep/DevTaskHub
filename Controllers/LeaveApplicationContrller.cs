@@ -90,7 +90,7 @@ namespace DevTaskHubBackend.Controllers
         public async Task<IActionResult> ApproveLeave(Guid leaveRequestId, ReViewLeaveDto dto)
         {
             Guid currentUserId = User.GetUserId();
-            bool result = await _leaveApplicationServices.ReviewLeaveAsync(currentUserId, leaveRequestId, dto);
+            bool result = await _leaveApplicationServices.ReviewLeaveAsync(currentUserId, leaveRequestId, dto, HttpContext.RequestAborted);
             return Ok(new
             {
                 status = result,
@@ -103,7 +103,7 @@ namespace DevTaskHubBackend.Controllers
         public async Task<IActionResult> GetLeavesHistory()
         {
             Guid currentUserId = User.GetUserId();
-            var result = await _leaveApplicationServices.GetLeavesHistoryAsync(currentUserId);
+            var result = await _leaveApplicationServices.GetLeavesHistoryAsync(currentUserId, HttpContext.RequestAborted);
             return Ok(new
             {
                 statusCode = StatusCodes.Status200OK,

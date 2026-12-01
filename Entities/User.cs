@@ -2,8 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DevTaskHubBackend.Entities;
 
-public class User : BaseEntity
+public class User : BaseEntity, ICompanyScoped
 {
+    public Guid CompanyId { get; set; }
+
     [Key]
     public Guid UserID { get; set; }
 
@@ -15,7 +17,7 @@ public class User : BaseEntity
 
     public string PasswordHash { get; set; } = string.Empty;
 
-    public Guid RoleId { get; set; }
+    public Guid RoleId { get; set; }  
 
     public Guid? ManagerId { get; set; }
     public long? GitHubId { get; set; }
@@ -34,4 +36,11 @@ public class User : BaseEntity
       public string RefreshToken { get; set; }=string.Empty;
 
   public DateTime RefreshTokenExpiry {get;set;} = DateTime.UtcNow;
+    public long RefreshCompanyVersion { get; set; }
+    public string? LoginChallengeHash { get; set; }
+    public DateTime? LoginChallengeExpiresAt { get; set; }
+    public long? LastTotpStep { get; set; }
+
+
+  public string? ProfileImage { get; set; }
 }

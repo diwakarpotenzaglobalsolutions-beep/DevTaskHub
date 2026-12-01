@@ -30,7 +30,6 @@ public class SalaryManagementServices : ISalaryManagementServices
     private const int StandardWorkingMinutesPerDay = 9 * 60;
     private readonly MySqlDbContext _mySqlDbContext;
     private readonly TimeProvider _timeProvider;
-    private readonly IConfiguration _configuration;
     private static bool IsWeekend(DateOnly date) => date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
 
     private static decimal PayForMinutes(decimal monthlyAmount, long minutes, long monthlyMinutes) =>
@@ -42,39 +41,16 @@ public class SalaryManagementServices : ISalaryManagementServices
     private static decimal MonthlyNet(EmployeeSalaryStructures structure) =>
         MonthlyGross(structure) - structure.ProvidentFund - structure.ProfessionalTax;
 
-    public SalaryManagementServices(MySqlDbContext mySqlDbContext, IConfiguration configuration, TimeProvider? timeProvider = null)
+    public SalaryManagementServices(MySqlDbContext mySqlDbContext, TimeProvider? timeProvider = null)
     {
         _mySqlDbContext = mySqlDbContext;
-        _configuration = configuration;
         _timeProvider = timeProvider ?? TimeProvider.System;
-    }
-
-    private async Task<string> ResolveCompanyDisplayNameAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        var projectName = await (
-            from member in _mySqlDbContext.ProjectMembers.AsNoTracking()
-            join project in _mySqlDbContext.Projects.AsNoTracking()
-                on member.ProjectId equals project.ProjectId
-            where member.UserId == userId && !project.IsDeleted
-            orderby project.CreatedAt descending
-            select project.ProjectName
-        ).FirstOrDefaultAsync(cancellationToken);
-
-        if (!string.IsNullOrWhiteSpace(projectName))
-        {
-            return projectName.Trim();
-        }
-
-        return _configuration.GetValue<string>("SalarySlip:CompanyNameFallback")?.Trim() ?? "DevTaskHub";
     }
 
     public async Task<bool> CreateSalaryStructureAsync(Guid currentUserID, CreateSalaryStructureDto createSalaryDto, CancellationToken cancellationToken)
     {
-        var currentUser = await _mySqlDbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserID == currentUserID && u.IsActive && !u.IsDeleted, cancellationToken);
-        if (currentUser == null)
-        {
-            throw new AppException(StatusCodes.Status403Forbidden, "User not found or account is inactive/deleted.");
-        }
+        if (!await CanManageSalarySlipsAsync(currentUserID, cancellationToken))
+            throw new AppException(StatusCodes.Status403Forbidden, "Only Admin or HR can manage employee salaries.");
         if (createSalaryDto.BasicSalary <= 0)
         {
             throw new AppException(StatusCodes.Status400BadRequest, "Basic salary must be greater than zero.");
@@ -122,11 +98,8 @@ public class SalaryManagementServices : ISalaryManagementServices
 
     public async Task<bool> UpdateSalaryStructureAsync(Guid salaryStructureId, CreateSalaryStructureDto createSalaryDto, Guid CurrentUserID, CancellationToken cancellationToken)
     {
-        var currentUser = await _mySqlDbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserID == CurrentUserID && u.IsActive && !u.IsDeleted, cancellationToken);
-        if (currentUser == null)
-        {
-            throw new AppException(StatusCodes.Status403Forbidden, "User not found or account is inactive/deleted.");
-        }
+        if (!await CanManageSalarySlipsAsync(CurrentUserID, cancellationToken))
+            throw new AppException(StatusCodes.Status403Forbidden, "Only Admin or HR can manage employee salaries.");
 
         var salaryStructure = await _mySqlDbContext.EmployeeSalaryStructures.FirstOrDefaultAsync(s => s.EmployeeSalaryStructureId == salaryStructureId, cancellationToken);
         if (salaryStructure == null)
@@ -182,11 +155,8 @@ public class SalaryManagementServices : ISalaryManagementServices
 
     public async Task<List<EmployeeSalaryDto>> GetEmployeeSalariesAsync(Guid? userID, Guid CurrentUserID, CancellationToken cancellationToken)
     {
-        var currentUser = await _mySqlDbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserID == CurrentUserID && u.IsActive && !u.IsDeleted, cancellationToken);
-        if (currentUser == null)
-        {
-            throw new AppException(StatusCodes.Status403Forbidden, "User not found or account is inactive/deleted.");
-        }
+        if (!await CanManageSalarySlipsAsync(CurrentUserID, cancellationToken))
+            throw new AppException(StatusCodes.Status403Forbidden, "Only Admin or HR can manage employee salaries.");
         var query = _mySqlDbContext.EmployeeSalaryStructures.AsNoTracking().Join(_mySqlDbContext.Users.AsNoTracking(), salary => salary.UserId, employee => employee.UserID,
           (salary, employee) => new
           {
@@ -690,12 +660,15 @@ public class SalaryManagementServices : ISalaryManagementServices
                 x => x.slip.EmployeeSalaryStructureId,
                 structure => structure.EmployeeSalaryStructureId,
                 (x, structure) => new { x.slip, x.user, structure })
+            .Join(_mySqlDbContext.Companies.AsNoTracking(), row => row.slip.CompanyId,
+                company => company.CompanyId, (row, company) => new { row.slip, row.user, row.structure, company })
             .Where(x => x.slip.SalarySlipId == salarySlipId &&
                         (isAdminOrHr || (x.slip.UserId == currentUserId && x.slip.Status == SalarySlips.StatusBySalary)))
             .Select(x => new SalarySlipDetailsDto
             {
                 SalarySlipId = x.slip.SalarySlipId,
                 UserId = x.slip.UserId,
+                CompanyName = x.company.CompanyName,
                 EmployeeName = x.user.FullName,
                 EmployeeEmail = x.user.Email,
                 EmployeeSalaryStructureId = x.slip.EmployeeSalaryStructureId,
@@ -721,7 +694,6 @@ public class SalaryManagementServices : ISalaryManagementServices
             throw new AppException(StatusCodes.Status404NotFound, "Salary slip not found or not accessible.");
         }
 
-        salarySlip.CompanyName = await ResolveCompanyDisplayNameAsync(salarySlip.UserId, cancellationToken);
         salarySlip.Items = await _mySqlDbContext.SalarySlipItems.AsNoTracking().Where(x => x.SalarySlipId == salarySlipId).OrderBy(x => x.ItemType).ThenBy(x => x.ItemName).Select(x => new SalarySlipItemDto
         {
             SalarySlipItemId = x.SalarySlipItemId,

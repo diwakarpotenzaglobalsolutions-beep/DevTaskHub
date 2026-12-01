@@ -23,3 +23,11 @@ public class SupportTicketListDto
     public string RaisedByName { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
 }
+
+public class CreateSupportTicketCommentDto
+{
+    [Required, StringLength(2000)]
+    public string Text { get; set; } = string.Empty;
+}
+
+public sealed record SupportTicketCommentDto(Guid CommentId, Guid AuthorUserId, string Text, DateTime CreatedAt);

@@ -22,7 +22,7 @@ public static class MySqlConfiguration
             sp.GetRequiredService<ILogger<SlowQueryInterceptor>>(),
             settings.SlowQueryThresholdMs));
 
-        services.AddDbContextPool<MySqlDbContext>((sp, options) =>
+        services.AddDbContext<MySqlDbContext>((sp, options) =>
         {
             var database = sp.GetRequiredService<DatabaseSettings>();
             options.UseMySQL(
@@ -46,7 +46,7 @@ public static class MySqlConfiguration
                 sp.GetRequiredService<ReadCommittedSessionInterceptor>(),
                 sp.GetRequiredService<EntityWriteInterceptor>(),
                 sp.GetRequiredService<SlowQueryInterceptor>());
-        }, settings.DbContextPoolSize);
+        });
 
         return services;
     }
@@ -126,7 +126,6 @@ public sealed class DatabaseSettings
     public int CommandTimeoutSeconds { get; init; }
     public int RetryCount { get; init; }
     public int MaxRetryDelaySeconds { get; init; }
-    public int DbContextPoolSize { get; init; }
     public int SlowQueryThresholdMs { get; init; }
     public int[] TransientErrorNumbers { get; init; } = [1205, 1213, 2006, 2013];
 
@@ -142,15 +141,12 @@ public sealed class DatabaseSettings
             CommandTimeoutSeconds = section.GetValue("CommandTimeoutSeconds", 30),
             RetryCount = section.GetValue("RetryCount", 5),
             MaxRetryDelaySeconds = section.GetValue("MaxRetryDelaySeconds", 8),
-            DbContextPoolSize = section.GetValue("DbContextPoolSize", isDevelopment ? 32 : 64),
             SlowQueryThresholdMs = section.GetValue("SlowQueryThresholdMs", 200)
         };
 
         if (settings.MaxPoolSize is < 1 or > 512
             || settings.MinPoolSize < 0
             || settings.MinPoolSize > settings.MaxPoolSize
-            || settings.DbContextPoolSize < settings.MaxPoolSize
-            || settings.DbContextPoolSize > 1024
             || settings.ConnectionLifetimeSeconds is < 0 or > 3600
             || settings.ConnectionTimeoutSeconds is < 1 or > 60
             || settings.CommandTimeoutSeconds is < 1 or > 120

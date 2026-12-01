@@ -1,7 +1,9 @@
 namespace DevTaskHubBackend.Entities;
 
-public class EmployeeLeaveBalances
+public class EmployeeLeaveBalances : ICompanyScoped
 {
+    public Guid CompanyId { get; set; }
+
     public Guid EmployeeLeaveBalanceId { get; set; }
 
     public Guid UserId { get; set; }

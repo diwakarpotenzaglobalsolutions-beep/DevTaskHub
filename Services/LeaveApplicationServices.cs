@@ -308,11 +308,6 @@ public class LeaveApplicationServices : ILeaveApplicationServices
             throw new AppException(StatusCodes.Status403Forbidden, "Employee account is inactive or deleted.");
         }
 
-        if (leaveRequest.Status != LeaveStatus.Pending.ToString())
-        {
-            throw new AppException(StatusCodes.Status409Conflict, "Only pending leave requests can be reviewed.");
-        }
-
         if (leaveRequest.UserId == currentUserId)
         {
             throw new AppException(StatusCodes.Status403Forbidden, "You cannot review your own leave.");
@@ -336,6 +331,10 @@ public class LeaveApplicationServices : ILeaveApplicationServices
         if (!canReview)
         {
             throw new AppException(StatusCodes.Status403Forbidden, "You are not authorized to review this employee's leave.");
+        }
+        if (leaveRequest.Status != LeaveStatus.Pending.ToString())
+        {
+            throw new AppException(StatusCodes.Status409Conflict, "Only pending leave requests can be reviewed.");
         }
         DateTime now = DateTime.UtcNow;
 
@@ -362,6 +361,10 @@ public class LeaveApplicationServices : ILeaveApplicationServices
 
         int updatedRequests = await _mySqlDbContext.LeaveRequests.Where(x =>
                 x.LeaveRequestId == leaveRequestId &&
+                x.CompanyId == currentUser.CompanyId &&
+                x.UserId == employee.UserID &&
+                (!isManager || _mySqlDbContext.Users.Any(user => user.UserID == x.UserId && user.IsActive &&
+                    user.RoleId == UserRoles.DeveloperId && user.ManagerId == currentUserId)) &&
                 x.Status == LeaveStatus.Pending.ToString()).ExecuteUpdateAsync(
                 setters => setters.SetProperty(x => x.Status, newStatus).SetProperty(x => x.ReviewedByUserId, (Guid?)currentUserId)
                     .SetProperty(x => x.ReviewedAt, (DateTime?)now)
@@ -379,7 +382,9 @@ public class LeaveApplicationServices : ILeaveApplicationServices
         {
             int updatedBalances =
                 await _mySqlDbContext.EmployeeLeaveBalances
-                    .Where(x => x.UserId == employee.UserID && x.LeaveTypeId == leaveRequest.LeaveTypeId && x.Year == leaveRequest.StartDate.Year && x.UsedDays + leaveRequest.TotalDays <= x.AllocatedDays)
+                    .Where(x => x.CompanyId == currentUser.CompanyId && x.UserId == employee.UserID &&
+                        x.LeaveTypeId == leaveRequest.LeaveTypeId && x.Year == leaveRequest.StartDate.Year &&
+                        x.UsedDays + leaveRequest.TotalDays <= x.AllocatedDays)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.UsedDays, x => x.UsedDays + leaveRequest.TotalDays)
                             .SetProperty(x => x.UpdatedAt, (DateTime?)now), cancellationToken);
             if (updatedBalances == 0)
@@ -446,6 +451,10 @@ public class LeaveApplicationServices : ILeaveApplicationServices
         {
 
             query = query.Where(x => x.employee.UserID == currentUserId);
+        }
+        else if (!isAdmin)
+        {
+            throw new AppException(StatusCodes.Status403Forbidden, "You cannot access leave history.");
         }
 
         return await query.OrderByDescending(x => x.leave.ReviewedAt ?? x.leave.UpdatedAt)

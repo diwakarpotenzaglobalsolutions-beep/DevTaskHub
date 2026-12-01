@@ -34,8 +34,11 @@ public class DashboardServices : IDashboardServices
         bool isAdmin = currentUser.RoleId == UserRole.Admin.ToId();
         bool isManager = currentUser.RoleId == UserRole.Manager.ToId();
         bool isDeveloper = currentUser.RoleId == UserRole.Developer.ToId();
+        bool isHr = currentUser.RoleId == UserRoles.HrId;
 
-       
+        if (!isAdmin && !isManager && !isDeveloper && !isHr)
+            throw new AppException(StatusCodes.Status403Forbidden, "Access denied.");
+
         var projectQuery = _mySqlDbContext.Projects.AsNoTracking().Where(p => !p.IsDeleted);
 
         if (isManager)
@@ -46,12 +49,11 @@ public class DashboardServices : IDashboardServices
         {
             projectQuery = projectQuery.Where(p => _mySqlDbContext.ProjectMembers.Any(pm => pm.ProjectId == p.ProjectId && pm.UserId == currentUserID));
         }
-        else if (!isAdmin)
+        else if (isHr)
         {
-            throw new AppException(403, "Access denied.");
+            projectQuery = projectQuery.Where(project => false);
         }
 
-        
         var taskQuery = _mySqlDbContext.Tasks.AsNoTracking().Where(t => projectQuery.Any(p => p.ProjectId == t.ProjectId));
 
         if (isDeveloper)
@@ -70,11 +72,34 @@ public class DashboardServices : IDashboardServices
             })
             .ToListAsync(cancellationToken);
 
-        
+        var employees = _mySqlDbContext.Users.AsNoTracking();
+        if (!isAdmin && !isHr)
+            employees = employees.Where(user => user.UserID == currentUserID ||
+                (isManager && user.RoleId == UserRoles.DeveloperId && user.ManagerId == currentUserID));
+
+        var leaveEmployees = isHr
+            ? employees.Where(user => user.UserID == currentUserID ||
+                user.RoleId == UserRoles.ManagerId || user.RoleId == UserRoles.DeveloperId)
+            : employees;
+        var employeeIds = employees.Select(user => user.UserID);
+        var leaveEmployeeIds = leaveEmployees.Select(user => user.UserID);
+
+        var tickets = _mySqlDbContext.SupportTickets.AsNoTracking();
+        if (!isAdmin)
+            tickets = tickets.Where(ticket => ticket.RaisedByUserId == currentUserID ||
+                _mySqlDbContext.SupportTicketRecipients.Any(recipient =>
+                    recipient.SupportTicketId == ticket.SupportTicketId && recipient.UserId == currentUserID));
+
         var dashboard = new DashboardResponseDto
         {
             TotalProjects = totalProjects,
             TotalTasks = taskCounts.Sum(x => x.Count),
+            TotalEmployees = await employees.CountAsync(cancellationToken),
+            TotalAttendanceRecords = await _mySqlDbContext.Attendances.AsNoTracking()
+                .CountAsync(record => employeeIds.Contains(record.UserId), cancellationToken),
+            TotalLeaveRequests = await _mySqlDbContext.LeaveRequests.AsNoTracking()
+                .CountAsync(request => leaveEmployeeIds.Contains(request.UserId), cancellationToken),
+            TotalSupportTickets = await tickets.CountAsync(cancellationToken),
 
             ToDoTasks = taskCounts.Where(x => x.Status == "ToDo").Sum(x => x.Count),
 

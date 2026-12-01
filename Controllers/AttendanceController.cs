@@ -103,11 +103,11 @@ namespace DevTaskHubBackend.Controllers
 
         [HttpGet("Get-All-Attendance")]
         [RoleAuthorize(UserRole.Admin, UserRole.Hr)]
-        public async Task<IActionResult> GetAllAttendance([FromQuery] DateOnly? date, [FromQuery] Guid? userId)
+        public async Task<IActionResult> GetAllAttendance([FromQuery] DateOnly? date, [FromQuery] Guid? userId, CancellationToken cancellationToken)
         {
             Guid currentUserId = User.GetUserId();
 
-            var result = await _attendanceServices.GetAllAttendanceAsync(currentUserId, date, userId ?? Guid.Empty);
+            var result = await _attendanceServices.GetAllAttendanceAsync(currentUserId, date, userId ?? Guid.Empty, cancellationToken);
 
             return Ok(new
             {

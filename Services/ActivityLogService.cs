@@ -71,7 +71,7 @@ public class ActivityLogService : IActivityLogService
         {
             query = query.Where(log =>
                 log.UserId == currentUserId
-                || _context.Projects.IgnoreQueryFilters().Any(project => project.ProjectId == log.ProjectId && project.AssignedToUserId == currentUserId)
+                || _context.Projects.IgnoreQueryFilters(new[] { MySqlDbContext.SoftDeleteFilter }).Any(project => project.ProjectId == log.ProjectId && project.AssignedToUserId == currentUserId)
                 || _context.Users.Any(person => person.ManagerId == currentUserId && (person.UserID == log.UserId || person.UserID == log.TargetUserId)));
         }
         else if (isDeveloper)
@@ -79,7 +79,7 @@ public class ActivityLogService : IActivityLogService
             query = query.Where(log =>
                 log.UserId == currentUserId
                 || log.TargetUserId == currentUserId
-                || _context.Tasks.IgnoreQueryFilters().Any(task => task.TaskId == log.TaskId && task.AssignedToUserId == currentUserId));
+                || _context.Tasks.IgnoreQueryFilters(new[] { MySqlDbContext.SoftDeleteFilter }).Any(task => task.TaskId == log.TaskId && task.AssignedToUserId == currentUserId));
         }
         else if (!isAdmin)
         {

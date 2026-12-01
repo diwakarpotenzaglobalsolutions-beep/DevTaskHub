@@ -1,7 +1,9 @@
 namespace DevTaskHubBackend.Entities;
 
-public class SalarySlipItems
+public class SalarySlipItems : ICompanyScoped
 {
+    public Guid CompanyId { get; set; }
+
     public Guid SalarySlipItemId { get; set; }
     public Guid SalarySlipId { get; set; }
 

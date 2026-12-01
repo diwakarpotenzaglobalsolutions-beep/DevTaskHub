@@ -2,8 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DevTaskHubBackend.Entities;
 
-public class SupportTicketRecipient
+public class SupportTicketRecipient : ICompanyScoped
 {
+    public Guid CompanyId { get; set; }
+
     [Key]
     public Guid SupportTicketRecipientId { get; set; }
 

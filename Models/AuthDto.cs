@@ -48,24 +48,45 @@ public class RegisterResponseDto : BaseEntity
 public class RefreshTokenDto
 {
     [Required]
+    [StringLength(128)]
     public string RefreshToken { get; set; } = string.Empty;
 }
 
 public class LoginResponseDto : RegisterResponseDto
 {
     public string? ManagerName { get; set; }
+    public string PrimaryColor { get; set; } = string.Empty;
+    public string SecondaryColor { get; set; } = string.Empty;
+    public string? LogoUrl { get; set; }
+    public bool HasSubscription { get; set; }
+    public bool OnTrial { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? TrialEndsOn { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SubscriptionMessage { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SubscriptionPlan { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? SubscriptionEndsOn { get; set; }
     public string Token { get; set; } = string.Empty;
     public string RefreshToken { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ChallengeToken { get; set; }
 }
 
 
 public class LoginDto
 {
+    [Required, StringLength(50), RegularExpression(CompanyRegistrationDto.CodePattern)]
+    public string CompanyCode { get; set; } = string.Empty;
+
     [Required(ErrorMessage ="Email is required")]
     [EmailAddress(ErrorMessage ="Please enter valid email address")]
+    [StringLength(254)]
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage ="Passowrd is required.")]
+    [StringLength(100)]
     public string Password { get; set; } = string.Empty;
 
   [RegularExpression(@"^\d{6}$", ErrorMessage = "Authenticator code must be 6 digits.")]
@@ -108,6 +129,7 @@ public class ProfileResponseDto
     public bool IsActive { get; set; } = true;
     public string? GitHubUserName { get; set; }
     public string? GitHubAvatarUrl { get; set; }
+    public string? ProfileImage { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AttendanceStatus { get; set; }
@@ -133,7 +155,6 @@ public class EditProfileDto
     public string PhoneNumber { get; set; } = string.Empty;
 }
 
-
 public class AssignDevloperDto
 {
     [Required]
@@ -158,5 +179,11 @@ public class DeveloperDto
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public bool IsActive { get; set; }
+}
+
+public class UpdateProfileImageDto
+{
+    [Required]
+    public IFormFile Image { get; set; } = default!;
 }
 

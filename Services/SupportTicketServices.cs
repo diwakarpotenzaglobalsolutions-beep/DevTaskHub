@@ -12,6 +12,9 @@ public interface ISupportTicketServices
     Task<List<SupportTicketListDto>> GetMyTicketsAsync(Guid currentUserId, CancellationToken cancellationToken = default);
     Task<List<SupportTicketListDto>> GetInboxAsync(Guid currentUserId, CancellationToken cancellationToken = default);
     Task<bool> CloseAsync(Guid currentUserId, Guid ticketId, CancellationToken cancellationToken = default);
+    Task<List<SupportTicketCommentDto>> GetCommentsAsync(Guid currentUserId, Guid ticketId, int page, CancellationToken cancellationToken);
+    Task<SupportTicketCommentDto> AddCommentAsync(Guid currentUserId, Guid ticketId,
+        CreateSupportTicketCommentDto request, CancellationToken cancellationToken);
 }
 
 public class SupportTicketServices : ISupportTicketServices
@@ -100,11 +103,13 @@ public class SupportTicketServices : ISupportTicketServices
 
     public async Task<List<SupportTicketListDto>> GetInboxAsync(Guid currentUserId, CancellationToken cancellationToken)
     {
+        var isAdmin = await _db.Users.AsNoTracking().AnyAsync(user => user.UserID == currentUserId &&
+            user.IsActive && user.RoleId == UserRoles.AdminId, cancellationToken);
         return await (
-            from recipient in _db.SupportTicketRecipients.AsNoTracking()
-            join ticket in _db.SupportTickets.AsNoTracking() on recipient.SupportTicketId equals ticket.SupportTicketId
+            from ticket in _db.SupportTickets.AsNoTracking()
             join user in _db.Users.AsNoTracking() on ticket.RaisedByUserId equals user.UserID
-            where recipient.UserId == currentUserId
+            where isAdmin || _db.SupportTicketRecipients.Any(recipient =>
+                recipient.SupportTicketId == ticket.SupportTicketId && recipient.UserId == currentUserId)
             orderby ticket.CreatedAt descending
             select new SupportTicketListDto
             {
@@ -121,36 +126,67 @@ public class SupportTicketServices : ISupportTicketServices
 
     public async Task<bool> CloseAsync(Guid currentUserId, Guid ticketId, CancellationToken cancellationToken)
     {
-        var ticket = await _db.SupportTickets
-            .FirstOrDefaultAsync(t => t.SupportTicketId == ticketId, cancellationToken);
-
-        if (ticket is null)
-        {
-            throw new AppException(StatusCodes.Status404NotFound, "Support ticket not found.");
-        }
+        var ticket = await RequireAccessAsync(currentUserId, ticketId, includeRequester: false, cancellationToken);
 
         if (ticket.Status == SupportTicketStatuses.Closed)
-        {
             return false;
-        }
-
-        var isRecipient = await _db.SupportTicketRecipients.AsNoTracking()
-            .AnyAsync(r => r.SupportTicketId == ticketId && r.UserId == currentUserId, cancellationToken);
-
-        var currentUser = await _db.Users.AsNoTracking()
-            .FirstOrDefaultAsync(u => u.UserID == currentUserId && !u.IsDeleted, cancellationToken);
-
-        var isAdmin = currentUser?.RoleId == UserRole.Admin.ToId();
-
-        if (!isRecipient && !isAdmin)
-        {
-            throw new AppException(StatusCodes.Status403Forbidden, "Only assigned recipients or Admin can close this ticket.");
-        }
 
         ticket.Status = SupportTicketStatuses.Closed;
         ticket.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    public async Task<List<SupportTicketCommentDto>> GetCommentsAsync(Guid currentUserId, Guid ticketId, int page,
+        CancellationToken cancellationToken)
+    {
+        await RequireAccessAsync(currentUserId, ticketId, includeRequester: true, cancellationToken);
+        const int pageSize = 50;
+        return await _db.SupportTicketComments.AsNoTracking().Where(comment => comment.SupportTicketId == ticketId)
+            .OrderByDescending(comment => comment.CreatedAt).ThenByDescending(comment => comment.SupportTicketCommentId)
+            .Skip((Math.Clamp(page, 1, int.MaxValue / pageSize) - 1) * pageSize).Take(pageSize)
+            .Select(comment => new SupportTicketCommentDto(
+                comment.SupportTicketCommentId, comment.AuthorUserId, comment.Text, comment.CreatedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<SupportTicketCommentDto> AddCommentAsync(Guid currentUserId, Guid ticketId,
+        CreateSupportTicketCommentDto request, CancellationToken cancellationToken)
+    {
+        await RequireAccessAsync(currentUserId, ticketId, includeRequester: true, cancellationToken);
+        var text = request.Text.Trim();
+        if (text.Length is < 1 or > 2000)
+            throw new AppException(StatusCodes.Status400BadRequest, "Enter a comment of up to 2,000 characters.");
+
+        var comment = new SupportTicketComment
+        {
+            SupportTicketCommentId = Guid.CreateVersion7(),
+            SupportTicketId = ticketId,
+            AuthorUserId = currentUserId,
+            Text = text,
+            CreatedAt = DateTime.UtcNow
+        };
+        _db.SupportTicketComments.Add(comment);
+        await _db.SaveChangesAsync(cancellationToken);
+        return new SupportTicketCommentDto(comment.SupportTicketCommentId, comment.AuthorUserId, comment.Text, comment.CreatedAt);
+    }
+
+    private async Task<SupportTicket> RequireAccessAsync(Guid currentUserId, Guid ticketId, bool includeRequester,
+        CancellationToken cancellationToken)
+    {
+        var role = await _db.Users.AsNoTracking().Where(user => user.UserID == currentUserId && user.IsActive)
+            .Select(user => (Guid?)user.RoleId).SingleOrDefaultAsync(cancellationToken)
+            ?? throw new AppException(StatusCodes.Status403Forbidden, "User not found or account is inactive.");
+        var tickets = includeRequester ? _db.SupportTickets.AsNoTracking() : _db.SupportTickets.AsQueryable();
+        var ticket = await tickets.SingleOrDefaultAsync(ticket => ticket.SupportTicketId == ticketId, cancellationToken)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "Support ticket not found.");
+
+        if (role == UserRoles.AdminId || (includeRequester && ticket.RaisedByUserId == currentUserId) ||
+            await _db.SupportTicketRecipients.AsNoTracking().AnyAsync(
+                recipient => recipient.SupportTicketId == ticketId && recipient.UserId == currentUserId, cancellationToken))
+            return ticket;
+
+        throw new AppException(StatusCodes.Status403Forbidden, "You cannot access this support ticket.");
     }
 
     private async Task<List<Guid>> ResolveRecipientIdsAsync(User raiser, CancellationToken cancellationToken)
@@ -162,7 +198,7 @@ public class SupportTicketServices : ISupportTicketServices
             if (raiser.ManagerId is Guid managerId)
             {
                 var managerOk = await _db.Users.AsNoTracking()
-                    .AnyAsync(u => u.UserID == managerId && u.IsActive && !u.IsDeleted, cancellationToken);
+                    .AnyAsync(u => u.UserID == managerId && u.RoleId == UserRoles.ManagerId && u.IsActive, cancellationToken);
                 if (managerOk)
                 {
                     ids.Add(managerId);

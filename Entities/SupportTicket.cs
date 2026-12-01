@@ -3,8 +3,10 @@ using DevTaskHubBackend.Data;
 
 namespace DevTaskHubBackend.Entities;
 
-public class SupportTicket : BaseEntity
+public class SupportTicket : BaseEntity, ICompanyScoped
 {
+    public Guid CompanyId { get; set; }
+
     [Key]
     public Guid SupportTicketId { get; set; }
 

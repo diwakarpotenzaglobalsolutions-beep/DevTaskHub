@@ -1,7 +1,9 @@
 namespace DevTaskHubBackend.Entities;
 
-public class LeaveRequests : BaseEntity
+public class LeaveRequests : BaseEntity, ICompanyScoped
 {
+    public Guid CompanyId { get; set; }
+
     public Guid LeaveRequestId { get; set; }
 
     public Guid UserId { get; set; }

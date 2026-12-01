@@ -32,7 +32,8 @@ public class ProjectServices : IProjectServices
 
     public async Task<CreateProjectResponseDto> CreateProjectAsync(Guid userId, CreateProjectDto createProjectDto, CancellationToken cancellationToken)
     {
-        var user = await _myDbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserID == userId && u.IsActive && !u.IsDeleted);
+        var user = await _myDbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserID == userId && u.IsActive &&
+            (u.RoleId == UserRoles.AdminId || u.RoleId == UserRoles.ManagerId), cancellationToken);
 
         if (user == null)
         {
@@ -49,7 +50,7 @@ public class ProjectServices : IProjectServices
             CreatedAt = DateTime.UtcNow,
         };
 
-        await _myDbContext.Projects.AddAsync(project);
+        _myDbContext.Projects.Add(project);
         _activityLogService.Add(project.ProjectId, project.ProjectName, user.UserID, user.FullName, "ProjectCreated", $"{user.FullName} created project \"{project.ProjectName}\".");
         await _myDbContext.SaveChangesAsync(cancellationToken);
 
@@ -232,6 +233,10 @@ public class ProjectServices : IProjectServices
 
     public async Task<bool> ReAsignToProjectAsync(ReAsignProjectDto reAsignProjectDto, Guid currentUserId, CancellationToken cancellationToken)
     {
+        var currentUser = await _myDbContext.Users.AsNoTracking().FirstOrDefaultAsync(u =>
+            u.UserID == currentUserId && u.IsActive && u.RoleId == UserRoles.AdminId, cancellationToken)
+            ?? throw new AppException(StatusCodes.Status403Forbidden, "Only an Admin can reassign a project manager.");
+
         var project = await _myDbContext.Projects.FirstOrDefaultAsync(p => p.ProjectId == reAsignProjectDto.ProjectID && !p.IsDeleted, cancellationToken);
 
         if (project == null)
@@ -251,12 +256,6 @@ public class ProjectServices : IProjectServices
         {
             throw new AppException(StatusCodes.Status400BadRequest, "Project is already assigned to this user.");
         }
-        var currentUser = await _myDbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserID == currentUserId && u.IsActive && !u.IsDeleted, cancellationToken);
-        if (currentUser == null)
-        {
-            throw new AppException(StatusCodes.Status403Forbidden, "User account is inactive or does not exist.");
-        }
-
         project.AssignedToUserId = reAsignProjectDto.AssignedToUserID;
         project.UpdatedAt = DateTime.UtcNow;
         _activityLogService.Add(project.ProjectId, project.ProjectName, currentUser.UserID, currentUser.FullName, "ProjectReassigned", $"{currentUser.FullName} assigned project \"{project.ProjectName}\" to {newOwner.FullName}.", targetUserId: newOwner.UserID);

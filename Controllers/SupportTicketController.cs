@@ -61,4 +61,20 @@ public class SupportTicketController : ControllerBase
             data = new { updated }
         });
     }
+
+    [RoleAuthorize(UserRole.Manager, UserRole.Hr, UserRole.Developer)]
+    [HttpGet("{ticketId:guid}/Comments")]
+    public async Task<IActionResult> GetComments(Guid ticketId, CancellationToken cancellationToken, [FromQuery] int page = 1)
+    {
+        var comments = await _supportTicketServices.GetCommentsAsync(User.GetUserId(), ticketId, page, cancellationToken);
+        return Ok(new { success = true, data = comments });
+    }
+
+    [RoleAuthorize(UserRole.Manager, UserRole.Hr, UserRole.Developer)]
+    [HttpPost("{ticketId:guid}/Comments")]
+    public async Task<IActionResult> AddComment(Guid ticketId, CreateSupportTicketCommentDto request, CancellationToken cancellationToken)
+    {
+        var comment = await _supportTicketServices.AddCommentAsync(User.GetUserId(), ticketId, request, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, new { success = true, data = comment });
+    }
 }
